@@ -366,10 +366,11 @@ function renderJadwal(){
   const flagged = new Set(issues.filter(x => x[0] !== 'ok').map(x => x[1]));
   const isFlag = (svc, sl) => sl.who && [...flagged].some(t => t.includes(`${svc.date} `) && t.includes(svc.name) && t.includes(sl.who));
   let html = `<div class="sheet"><table class="jd"><caption>JADWAL SOUND<div>${BULAN[m-1].toUpperCase()} ${y}</div></caption>
-    <tr><th rowspan="2">WILAYAH</th><th rowspan="2">TGL</th><th rowspan="2">IBADAH</th><th colspan="3">NAMA PELAYAN</th></tr><tr><th>FOH</th><th>STAGE</th><th>BC</th></tr>`;
+    <thead><tr><th rowspan="2">WILAYAH</th><th rowspan="2">TGL</th><th rowspan="2">IBADAH</th><th colspan="3">NAMA PELAYAN</th></tr><tr><th>FOH</th><th>STAGE</th><th>BC</th></tr></thead>`;
   const byDate = {}; svcs.forEach((s,i) => (byDate[s.date] = byDate[s.date] || []).push(i));
   for(const d of Object.keys(byDate).map(Number).sort((a,b)=>a-b)){
     const idx = byDate[d];
+    html += '<tbody class="grp">'; // satu tanggal = satu blok, tidak terpotong saat dicetak
     idx.forEach((i, k) => {
       const s = svcs[i], cls = s.kind === 'sat' ? 'sat' : s.kind === 'sun' ? 'sun' : s.kind === 'utr' ? 'utr' : 'sp';
       const sl = p => s.slots.map((x,j)=>[x,j]).filter(([x]) => x.pos === p);
@@ -385,6 +386,7 @@ function renderJadwal(){
         <td class="p">${cell('STAGE')}${sl('STAGE2').length?'<span class="sel2">'+cell('STAGE2')+'</span>':''}</td>
         <td class="p">${s.slots.some(x=>x.pos==='BC') ? cell('BC') : ''}</td></tr>`;
     });
+    html += '</tbody>';
   }
   $('#jadwalOut').innerHTML = html + '</table></div>';
   const bad = issues.filter(x=>x[0]==='bad'), warn = issues.filter(x=>x[0]==='warn');

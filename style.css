@@ -55,7 +55,20 @@ td.p .sel2{display:block;border-top:1px dashed #999}
 footer{text-align:center;color:#889;font-size:.8rem;padding:16px}
 .print-only{display:none}
 @media print{
-  body{background:#fff}.no-print,header,footer,#cekOut,#bebanOut{display:none!important}
+  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
+  @page{size:A4 portrait;margin:7mm 10mm}
+  body{background:#fff}
+  table.jd{min-width:0;font-size:9.5pt}
+  table.jd td{padding:0 4px;line-height:1.2}
+  table.jd th{padding:3px}
+  table.jd caption{padding:3px}table.jd caption div{margin:3px -3px -3px;padding:2px}
+  td.ib{font-size:8pt}
+  td.p select{padding:0 0 1px;height:auto;line-height:1.3;overflow:visible}
+  td.p .sel2{margin-top:0}
+  tbody.grp{break-inside:avoid;page-break-inside:avoid}
+  thead{display:table-header-group}
+  td.p select{background:transparent!important;outline:none!important;color:inherit}
+  td.p select.empty{color:var(--bad)!important}.no-print,header,footer,#cekOut,#bebanOut{display:none!important}
   main{padding:0;max-width:none}.sheet{padding:0;box-shadow:none}
   td.p select{appearance:none;-webkit-appearance:none}
   .tab[hidden]{display:none}#tab-jadwal{display:block!important}
