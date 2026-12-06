@@ -4,8 +4,8 @@ const DEFAULT_ROSTER = [
   {name:'Edwin',  wil:'B', max:5, slots:{VOL_FOH:10, SP_FOH:2, SS12_BC:1, SS12_STAGE:1}},
   {name:'Yohanes',aliases:['Johanes','Yohanes'], wil:'B', max:3, slots:{SS12_FOH:5}},
   {name:'Wewe',   wil:'B', max:4, slots:{SS12_FOH:2, SS12_BC:2, SP_FOH:2, SP_STAGE:1, SS12_STAGE:1}},
-  {name:'Yongky', aliases:['Yongki','Yongkie'], wil:'BU', max:4, slots:{AOG_FOH:3, SS12_FOH:2, SS34_FOH:1, U12_FOH:1, U3_FOH:2, SS12_BC:1, SP_FOH:2, SP_BC:1}},
-  {name:'Daniel', wil:'B', max:4, slots:{SS12_BC:3, AOG_FOH:2, AOG_BC:2, SS12_FOH:1, SP_FOH:2, SP_BC:2}},
+  {name:'Yongky', aliases:['Yongki','Yongkie'], wil:'BU', max:4, slots:{AOG_FOH:3, SS12_FOH:2, SS34_FOH:1, U12_FOH:1, U3_FOH:2, SS12_BC:1, SP_FOH:2, SP_BC:1, VOL_FOH:1}},
+  {name:'Daniel', wil:'B', max:4, slots:{SS12_BC:3, AOG_FOH:2, AOG_BC:2, SS12_FOH:1, SP_FOH:2, SP_BC:2, VOL_FOH:1}},
   {name:'Budhi',  aliases:['Budi'], wil:'B', max:2, slots:{SS34_FOH:1}},
   {name:'Sindra', wil:'B', max:4, slots:{SS34_FOH:3, SS12_STAGE:1, SP_FOH:2}},
   {name:'Johan',  wil:'B', max:4, slots:{SS34_FOH:3, SS12_STAGE:2}},
@@ -50,8 +50,17 @@ const ADJ = {VOL:'AOG', AOG:'VOL', SS12:'SS34', SS34:'SS12', U12:'U3', U3:'U12'}
 const LS = 'jadwalSound.v1';
 let S = load();
 function load(){
-  try{ const s = JSON.parse(localStorage.getItem(LS)); if(s && s.roster) return s; }catch(e){}
-  return {month: '2027-01', roster: structuredClone(DEFAULT_ROSTER), izin:{}, acara:{}, result:{}, start:{}};
+  try{
+    const s = JSON.parse(localStorage.getItem(LS));
+    if(s && s.roster){
+      if((s.rosterVer||1) < 2){ // tambahkan posisi cadangan baru tanpa menimpa ubahan pengguna
+        for(const d of DEFAULT_ROSTER){ const r = s.roster.find(x => x.name === d.name); if(r) for(const k in d.slots) if(!(k in r.slots)) r.slots[k] = d.slots[k]; }
+        s.rosterVer = 2;
+      }
+      return s;
+    }
+  }catch(e){}
+  return {month: '2027-01', roster: structuredClone(DEFAULT_ROSTER), rosterVer: 2, izin:{}, acara:{}, result:{}, start:{}};
 }
 function save(){ localStorage.setItem(LS, JSON.stringify(S)); }
 const $ = s => document.querySelector(s);
@@ -201,6 +210,14 @@ function ss34Name(y, m, d){
   const weeks = Math.round((Date.UTC(y, m-1, d) - Date.UTC(2027, 0, 3)) / (7*864e5));
   return ((weeks % 2) + 2) % 2 === 0 ? 'Johan' : 'Sindra';
 }
+// Target pemerataan: perkiraan rata-rata hari tugas per orang aktif, plus batas atas & bawah
+function loadTarget(svcs, A){
+  // yang dihitung: anggota aktif yang punya posisi biasa/utama (bobot ≥ 2); yang hanya cadangan tidak dipaksa ikut kuota
+  const E = S.roster.filter(r => A[r.name] && A[r.name].aktif && Object.values(r.slots).some(w => w >= 2));
+  let req = 0, opt = 0; svcs.forEach(s => s.slots.forEach(x => x.opt ? opt++ : req++));
+  const mean = E.length ? (req + opt * 0.7) / 1.15 / E.length : 0;
+  return {E, mean, hi: Math.max(1, Math.ceil(mean)), lo: Math.max(1, Math.floor(mean))};
+}
 function generate(iters = 2500){
   const svcs = buildServices(), A = availability(), [y,m] = ym();
   const ss34pref = {};
@@ -225,6 +242,7 @@ function generate(iters = 2500){
     flat.push({si, pi, svc, slot, cands, real, top});
   }));
   const dayAdj = (d) => [d-1, d+1];
+  const T = loadTarget(svcs, A);
   let best = null, bestScore = -Infinity;
   for(let it=0; it<iters; it++){
     const order = flat.map(f => ({f, k: (f.top>=5 ? 0 : 1000) + (f.slot.opt ? 500 : 0) + f.real + Math.random()*3}))
@@ -243,12 +261,14 @@ function generate(iters = 2500){
         if(today.some(t => t.wil !== svc.wil)) continue;
         let s = c.fb ? -30 : c.w * 12;
         const dcount = days[n] || 0;
-        if(f.slot.opt && !today.length && dcount + 1 > (c.r.max || 4)) continue; // slot tambahan tidak boleh melewati batas
+        const cap = Math.min(c.r.max || 99, T.hi);
+        if(f.slot.opt && !today.length && dcount + 1 > cap) continue; // slot tambahan tidak boleh melewati batas
         if(!today.length && dcount + 1 > c.rmax) continue;                         // aturan: maksimal hari
         if(c.pisah.some(p => on[p] && on[p][svc.date])) continue;                 // aturan: jangan di hari yang sama
         if(!today.length){
-          s -= 3 * (2*dcount + 1);
-          if(dcount + 1 > (c.r.max || 4)) s -= 35;
+          s -= 8 * (2*dcount + 1);              // makin sering bertugas, makin mahal
+          if(dcount + 1 > cap) s -= 80;          // di atas batas rata-rata
+          if(dcount < T.lo && !c.fb && T.E.includes(c.r)) s += 10; // dorong yang belum kebagian (di posisinya sendiri)
           if(dayAdj(svc.date).some(d => on[n] && on[n][d])) s -= 2;
         } else {
           const t = today[0], tSlot = t.slots.find(x => x.who === n);
@@ -261,8 +281,8 @@ function generate(iters = 2500){
         opts.push({c, s});
       }
       if(!opts.length){ if(!slot.opt) total -= 200; pick[f.si+'.'+f.pi] = null; continue; }
-      const mx = Math.max(...opts.map(o => o.s)), T = 6;
-      const ws = opts.map(o => Math.exp((o.s - mx)/T)); let rnd = Math.random() * ws.reduce((a,b)=>a+b,0), k = 0;
+      const mx = Math.max(...opts.map(o => o.s)), temp = 6;
+      const ws = opts.map(o => Math.exp((o.s - mx)/temp)); let rnd = Math.random() * ws.reduce((a,b)=>a+b,0), k = 0;
       while(rnd > ws[k] && k < ws.length-1){ rnd -= ws[k]; k++; }
       const ch = opts[k], n = ch.c.r.name;
       slot.who = n; // sementara, untuk deteksi BC rangkap
@@ -272,9 +292,12 @@ function generate(iters = 2500){
       on[n][svc.date].push(svc);
       total += ch.s;
     }
-    // anggota aktif dengan posisi utama yang tidak kebagian
-    for(const r of S.roster){
-      if(A[r.name].aktif && !days[r.name] && !r.trainee && Object.values(r.slots).some(w => w >= 2)) total -= 20;
+    // pemerataan: hukum selisih dari rata-rata dan yang di bawah batas bawah
+    for(const r of T.E){
+      const d = days[r.name] || 0;
+      total -= 15 * (d - T.mean) ** 2;
+      if(d < T.lo) total -= 80 * (T.lo - d);
+      if(d > T.hi) total -= 80 * (d - T.hi);
     }
     flat.forEach(f => f.slot.who = null);
     if(total > bestScore){ bestScore = total; best = pick; }
@@ -313,9 +336,11 @@ function check(svcs){
       for(const p of rulePisah(n)) if(n < p && on[p] && on[p][d]) out.push(['bad', `Tgl ${d}: ${n} dan ${p} bertugas di hari yang sama (aturan tambahan)`]);
     }
     if(days[n] > ruleMax(n)) out.push(['bad', `${n}: ${days[n]} hari tugas, melebihi aturan maksimal ${ruleMax(n)}`]);
-    const r = member(n); if(r && days[n] > (r.max||4)) out.push(['warn', `${n}: ${days[n]} hari tugas (batas ${r.max||4})`]);
+    const r = member(n), T = loadTarget(svcs, A); if(r && days[n] > T.hi) out.push(['warn', `${n}: ${days[n]} hari tugas, di atas batas pemerataan (${T.hi})`]);
   }
-  return {issues: out, days};
+  const T = loadTarget(svcs, A);
+  for(const r of T.E) if((days[r.name]||0) < T.lo) out.push(['warn', `${r.name}: hanya ${days[r.name]||0} hari tugas, di bawah batas pemerataan (${T.lo})`]);
+  return {issues: out, days, T};
 }
 
 /* ===== Tampilan ===== */
@@ -362,7 +387,7 @@ function cellSelect(svcIdx, slotIdx, who, opt, flag){
 function renderJadwal(){
   const svcs = S.result[S.month], [y,m] = ym();
   if(!svcs){ $('#jadwalOut').innerHTML = '<div class="card">Belum ada jadwal. Tekan <b>Susun ulang</b>.</div>'; $('#cekOut').innerHTML=''; $('#bebanOut').innerHTML=''; return; }
-  const {issues, days} = check(svcs);
+  const {issues, days, T} = check(svcs);
   const flagged = new Set(issues.filter(x => x[0] !== 'ok').map(x => x[1]));
   const isFlag = (svc, sl) => sl.who && [...flagged].some(t => t.includes(`${svc.date} `) && t.includes(svc.name) && t.includes(sl.who));
   let html = `<div class="sheet"><table class="jd"><caption>JADWAL SOUND<div>${BULAN[m-1].toUpperCase()} ${y}</div></caption>
@@ -397,7 +422,8 @@ function renderJadwal(){
   const A = availability();
   $('#bebanOut').innerHTML = `<h2>Beban tugas (hari)</h2><div class="beban">${S.roster.filter(r=>A[r.name].aktif)
     .slice().sort((a,b) => (days[b.name]||0) - (days[a.name]||0) || a.name.localeCompare(b.name)).map(r => {
-    const n = days[r.name]||0; return `<span class="${n===0?'zero':n>(r.max||4)?'hi':''}">${esc(r.name)}: ${n}</span>`; }).join('')}</div>`;
+    const n = days[r.name]||0; return `<span class="${n<T.lo?'zero':n>T.hi?'hi':''}">${esc(r.name)}: ${n}</span>`; }).join('')}</div>
+    <p class="hint">Rata-rata ±${T.mean.toFixed(1)} hari/orang · target pemerataan ${T.lo}–${T.hi} hari. Merah = di bawah target, oranye = di atas.</p>`;
 }
 $('#jadwalOut').addEventListener('change', e => {
   const t = e.target.dataset.s; if(!t) return;

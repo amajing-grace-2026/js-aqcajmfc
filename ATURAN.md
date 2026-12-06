@@ -37,7 +37,7 @@ Acara khusus (Senior, CT Family, Natal, Tahun Baru, dll.) ditambahkan manual: ti
 2. Rangkap 2 slot di hari yang sama hanya untuk ibadah berurutan di wilayah yang sama (mis. Johan Stage SS 1-2 + FOH SS 3-4; Brian Stage VOLTAGE + AOG).
 3. Trainee (Jonson, Miko → Stage 2 SS 1-2 / acara khusus; Tito, Marvel → Stage 2 AOG-Umum 3) selalu dipasangkan dengan senior.
 4. **Victor dihindarkan dari ibadah pagi** (SS 1-2, Umum 1-2) kecuali terpaksa.
-5. Beban dibagi rata: target ±3–4 hari tugas/bulan per orang; hindari kasus Brian (9 slot Okt) dan Yongky (7 slot Des).
+5. **Beban dibagi rata (prioritas tinggi):** dihitung rata-rata hari tugas per orang aktif; setiap orang ditarget di antara pembulatan ke bawah dan ke atas rata-rata itu (mis. rata-rata 2,6 → 2–3 hari). Ini lebih diutamakan daripada pemegang posisi tetap — mis. Edwin tidak lagi otomatis 5 Sabtu; Sabtu ke-5 FOH VOLTAGE diisi cadangan (Yongky/Daniel). Anggota yang hanya berstatus cadangan (mis. Budhi) tidak dipaksa ikut kuota.
 6. Semua anggota aktif yang tidak izin sebaiknya dapat jadwal (kasus Eko 0x di Desember jangan terulang).
 
 ## 5. Data Januari 2027
