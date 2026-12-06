@@ -93,28 +93,24 @@
   <!-- TAB TRAINING -->
   <section id="tab-training" class="tab card no-print" hidden>
     <h2>Orang baru yang sedang training</h2>
-    <p class="hint">Orang yang sedang training tidak dijadwalkan sendiri. Ia ikut <b>tandem</b> (mendampingi) mentornya: setiap kali mentor bertugas, trainee ditambahkan di slot yang sama, maksimal sekian kali per bulan dan tersebar merata. Izin "tidak bisa" untuk trainee tetap diisi di tab Izin.</p>
+    <p class="hint">Orang yang sedang training tidak dijadwalkan sendiri. Ia ikut <b>tandem di STAGE</b>: setiap kali orang Stage yang dipilih bertugas, trainee ditambahkan di sebelahnya, maksimal sekian kali per bulan dan tersebar merata. Izin "tidak bisa" untuk trainee tetap diisi di tab Izin.</p>
     <div id="trainingList"></div>
+
     <h3 id="trFormTitle">Tambah trainee</h3>
     <div class="aturan-form">
       <input id="trNama" list="trNamaList" placeholder="Nama trainee (baru / yang sudah ada)">
       <datalist id="trNamaList"></datalist>
-      <span>tandem dengan</span>
-      <select id="trM1"></select>
-      <select id="trM2"></select>
-      <select id="trM3"></select>
-      <select id="trPos">
-        <option value="*">di posisi mentor (apa saja)</option>
-        <option value="FOH">hanya saat mentor di FOH</option>
-        <option value="STAGE">hanya saat mentor di STAGE</option>
-        <option value="BC">hanya saat mentor di BC</option>
-      </select>
       <label>maks <input type="number" id="trMaks" min="1" max="10" value="4" style="width:64px"> kali/bulan</label>
+    </div>
+    <h3>Tandem dengan orang Stage:</h3>
+    <label class="stage-all"><input type="checkbox" id="trSemua"> Siapa saja yang bertugas di Stage</label>
+    <div id="trStageList" class="stage-list"></div>
+    <div class="row">
       <button id="btnTraining" class="primary">Tambah trainee</button>
       <button id="btnTrainingBatal" hidden>Batal</button>
     </div>
     <div id="trainingMsg" class="msg"></div>
-    <p class="hint">Mentor 2 dan 3 boleh dikosongkan. Setelah selesai training, hapus orangnya dari daftar ini lalu isi posisinya di tab Tim supaya bisa dijadwalkan sendiri.</p>
+    <p class="hint">Daftar di atas berisi semua orang yang biasa bertugas di posisi Stage (diambil dari tab Tim). Centang satu atau beberapa orang. Setelah selesai training, hapus orangnya dari daftar ini lalu isi posisinya di tab Tim supaya bisa dijadwalkan sendiri.</p>
   </section>
 
   <!-- TAB ATURAN -->
