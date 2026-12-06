@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Penyusun Jadwal Sound</title>
+<meta name="theme-color" content="#2f7f96">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="no-print">
+  <h1>🎚️ Penyusun Jadwal Sound</h1>
+  <nav>
+    <button data-tab="izin" class="active">1. Izin</button>
+    <button data-tab="acara">2. Acara khusus</button>
+    <button data-tab="jadwal">3. Jadwal</button>
+    <button data-tab="tim">Tim</button>
+  </nav>
+</header>
+
+<main>
+  <section class="card no-print">
+    <label>Bulan
+      <input type="month" id="bulan">
+    </label>
+    <label>FOH SS 3-4 Minggu pertama
+      <select id="startSS34"><option>Johan</option><option>Sindra</option></select>
+    </label>
+  </section>
+
+  <!-- TAB IZIN -->
+  <section id="tab-izin" class="tab card no-print">
+    <h2>Tempel daftar "tidak bisa" dari grup</h2>
+    <textarea id="paste" rows="8" placeholder="Contoh:
+1. Johanes tgl 6 dan 27 Des, dan 3 Jan
+2. Brian, tgl 20,26,27 Des. , 2,3 Jan
+4. Yola (hanya bisa Umum 34)
+6. Victor tgl 26,27 (tolong di hindarkan jadwal pagi)"></textarea>
+    <div class="row">
+      <button id="btnParse" class="primary">Baca daftar</button>
+      <button id="btnClearIzin">Kosongkan izin</button>
+    </div>
+    <div id="parseMsg" class="msg"></div>
+    <h3>Periksa / ubah per orang</h3>
+    <p class="hint">Tanggal dipisah koma (boleh rentang 7-8). Tanggal hanya untuk bulan yang dipilih.</p>
+    <div class="tablewrap"><table id="izinTable" class="izin"></table></div>
+    <button class="primary big" data-goto="jadwal" id="btnGen1">Susun jadwal →</button>
+  </section>
+
+  <!-- TAB ACARA -->
+  <section id="tab-acara" class="tab card no-print" hidden>
+    <h2>Acara khusus bulan ini</h2>
+    <p class="hint">Contoh: Ibadah Tahun Baru, Ibadah Senior, Natal. Bisa menggantikan VOLTAGE / ARMY OF GOD di hari itu.</p>
+    <div id="acaraList"></div>
+    <div class="acara-form">
+      <input type="number" id="acTgl" min="1" max="31" placeholder="Tgl">
+      <input id="acNama" placeholder="Nama acara (mis. IBADAH TAHUN BARU)">
+      <label><input type="checkbox" id="acStage2"> 2 orang Stage</label>
+      <label><input type="checkbox" id="acUtara"> + pendamping Utara</label>
+      <select id="acGanti"><option value="">Tidak menggantikan</option><option value="VOL">Gantikan VOLTAGE</option><option value="AOG">Gantikan ARMY OF GOD</option></select>
+      <button id="btnAcara" class="primary">Tambah</button>
+    </div>
+  </section>
+
+  <!-- TAB JADWAL -->
+  <section id="tab-jadwal" class="tab" hidden>
+    <div class="card no-print row">
+      <button id="btnGen" class="primary">🔄 Susun ulang (variasi lain)</button>
+      <button id="btnWA">📋 Salin teks WA</button>
+      <button id="btnCSV">⬇️ CSV</button>
+      <button id="btnPrint">🖨️ Cetak / PDF</button>
+    </div>
+    <div id="jadwalOut"></div>
+    <div class="card" id="cekOut"></div>
+    <div class="card" id="bebanOut"></div>
+  </section>
+
+  <!-- TAB TIM -->
+  <section id="tab-tim" class="tab card no-print" hidden>
+    <h2>Data tim & posisi</h2>
+    <p class="hint">Bobot: 3 = posisi utama, 2 = biasa, 1 = cadangan. <b>max</b> = batas hari tugas per bulan. <b>wil</b>: B = Barat, U = Utara, BU = keduanya.
+    Kode slot: VOL_, AOG_, SS12_, SS34_, U12_, U3_, SP_ (acara khusus) + FOH / STAGE / STAGE2 / BC.</p>
+    <textarea id="rosterJson" rows="22" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="btnSaveRoster" class="primary">Simpan</button>
+      <button id="btnResetRoster">Kembalikan bawaan</button>
+    </div>
+    <div id="rosterMsg" class="msg"></div>
+  </section>
+</main>
+<footer class="no-print">Data tersimpan di perangkat ini saja.</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+:root{--pri:#2f7f96;--bar:#fbe9dc;--utr:#bdbdbd;--sat:#e0dccb;--sun:#c6daf0;--utc:#f7bd8a;--sp:#d4c6e3;--bad:#c62828;--warn:#e08a00}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#f3f5f7;color:#1d2a33}
+header{background:var(--pri);color:#fff;padding:10px 14px;position:sticky;top:0;z-index:5}
+header h1{font-size:1.15rem;margin:0 0 8px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:.95rem}
+nav button.active{background:#fff;color:var(--pri);font-weight:600}
+main{max-width:980px;margin:0 auto;padding:12px}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card>label{display:inline-flex;flex-direction:column;gap:4px;margin-right:16px;font-size:.9rem}
+h2{font-size:1.05rem;margin:0 0 8px}h3{font-size:.98rem;margin:14px 0 4px}
+textarea,input,select{font:inherit;padding:7px;border:1px solid #c5cdd3;border-radius:8px}
+textarea{width:100%}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #c5cdd3;background:#fff;cursor:pointer}
+button.primary{background:var(--pri);color:#fff;border-color:var(--pri)}
+button.big{width:100%;margin-top:12px;padding:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.hint{color:#5b6b75;font-size:.85rem;margin:4px 0}
+.msg{font-size:.88rem;margin-top:8px;white-space:pre-line}
+.msg.ok{color:#1b7a3a}.msg.err{color:var(--bad)}
+.tablewrap{overflow-x:auto}
+table.izin{border-collapse:collapse;width:100%;font-size:.9rem}
+table.izin td,table.izin th{border-bottom:1px solid #e3e7ea;padding:4px 6px;text-align:left}
+table.izin input[type=text]{width:100%;min-width:110px}
+table.izin tr.has td{background:#fff6e5}
+table.izin tr.off td{opacity:.45}
+.acara-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.acara-form #acTgl{width:70px}.acara-form #acNama{flex:1;min-width:200px}
+.acara-item{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee;padding:6px 0}
+/* jadwal */
+.sheet{background:#fff;border-radius:12px;padding:10px;margin-bottom:12px;overflow-x:auto}
+table.jd{border-collapse:collapse;width:100%;min-width:620px;font-size:.92rem}
+table.jd th{background:var(--pri);color:#fff;padding:6px;border:1px solid #888}
+table.jd caption{background:#4f86c6;color:#fff;font-weight:700;padding:6px;border:1px solid #888}
+table.jd caption div{background:#f8d2b4;color:#000;margin:6px -6px -6px;padding:4px}
+table.jd td{border:1px solid #888;padding:3px 5px;text-align:center}
+td.wil{font-weight:700}td.wil.B{background:var(--bar)}td.wil.U{background:var(--utr)}
+td.tgl.sat{background:var(--sat)}td.tgl.sun{background:var(--sun)}td.tgl.sp{background:var(--sp)}
+tr.sat td.ib,tr.sat td.p{background:var(--sat)}tr.sun td.ib,tr.sun td.p{background:var(--sun)}
+tr.utr td.ib,tr.utr td.p{background:var(--utc)}tr.sp td.ib,tr.sp td.p{background:var(--sp)}
+td.ib{font-weight:700;font-size:.78rem}
+td.ib.VOL{color:#555}td.ib.AOG,td.ib.U3{color:#1e7a34}td.ib.SS12{color:#c00}td.ib.SS34{color:#1a5fb4}
+td.p select{border:0;background:transparent;font:inherit;text-align:center;padding:2px;max-width:120px}
+td.p select.empty{color:var(--bad);font-weight:700;background:#ffe0e0}
+td.p select.flag{outline:2px solid var(--warn)}
+td.p .sel2{display:block;border-top:1px dashed #999}
+.cek li{margin:3px 0}.cek .bad{color:var(--bad)}.cek .warn{color:var(--warn)}.cek .ok{color:#1b7a3a}
+.beban{display:flex;flex-wrap:wrap;gap:6px;font-size:.85rem}
+.beban span{background:#eef3f6;border-radius:6px;padding:3px 7px}
+.beban span.hi{background:#ffe3c2}.beban span.zero{background:#ffd6d6}
+footer{text-align:center;color:#889;font-size:.8rem;padding:16px}
+.print-only{display:none}
+@media print{
+  body{background:#fff}.no-print,header,footer,#cekOut,#bebanOut{display:none!important}
+  main{padding:0;max-width:none}.sheet{padding:0;box-shadow:none}
+  td.p select{appearance:none;-webkit-appearance:none}
+  .tab[hidden]{display:none}#tab-jadwal{display:block!important}
+}
