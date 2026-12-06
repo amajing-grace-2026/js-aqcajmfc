@@ -641,70 +641,78 @@ function renderUtama(){
 
 /* ===== Tab Training ===== */
 let trEditIdx = -1;
-const SVC_SHORT = {VOL:'Voltage', AOG:'AOG', SS12:'SS 1-2', SS34:'SS 3-4', U12:'Umum 1-2', U3:'AOG-Umum 3', SP:'Acara'};
-// Orang yang biasa bertugas di STAGE (dari tab Tim), bukan trainee
-function stagePeople(){
-  const TRS = traineeSet();
-  return S.roster.filter(r => !TRS.has(r.name)).map(r => {
-    const svc = [...new Set(Object.entries(r.slots).filter(([k, w]) => /_STAGE2?$/.test(k) && w >= 1).map(([k]) => k.split('_')[0]))];
-    return {r, svc};
-  }).filter(x => x.svc.length);
+const MON3 = () => BULAN[ym()[1]-1].slice(0,3);
+// Orang yang bertugas di STAGE pada jadwal bulan ini, beserta tanggalnya
+function stageThisMonth(){
+  const r = S.result[S.month]; if(!r) return null;
+  const TRS = traineeSet(), map = {};
+  r.forEach(s => s.slots.forEach(x => {
+    if(x.who && cat(x.pos) === 'STAGE' && !TRS.has(x.who)) (map[x.who] = map[x.who] || new Set()).add(s.date);
+  }));
+  return Object.keys(map).sort((a,b) => a.localeCompare(b)).map(n => ({name: n, dates: [...map[n]].sort((a,b) => a-b)}));
 }
-const mentorTxt = t => t.semua ? 'siapa saja yang bertugas di Stage' : t.mentor.map(n => `<b>${esc(n)}</b>`).join(' / ');
-function renderTraining(keep){
-  const checked = keep ? new Set([...document.querySelectorAll('#trStageList input:checked')].map(x => x.value)) : new Set();
-  $('#trStageList').innerHTML = stagePeople().map(({r, svc}) =>
-    `<label><input type="checkbox" value="${esc(r.name)}" ${checked.has(r.name)?'checked':''}> <span>${esc(r.name)}<br><small>${svc.map(s => SVC_SHORT[s] || s).join(', ')}</small></span></label>`).join('')
-    || '<p class="hint">Belum ada orang dengan posisi Stage di tab Tim.</p>';
-  $('#trStageList').classList.toggle('disabled', $('#trSemua').checked);
+// Tanggal tandem trainee di jadwal bulan ini
+function tandemDates(nama){
+  const r = S.result[S.month]; if(!r) return [];
+  return [...new Set(r.filter(s => s.slots.some(x => x.tandem === nama)).map(s => s.date))].sort((a,b) => a-b);
+}
+function applyTandem(){ const r = S.result[S.month]; if(r){ assignTandem(r); save(); } }
+function renderTraining(){
+  const list = stageThisMonth(), cur = $('#trMentor').value;
+  if(!list){
+    $('#trMentor').innerHTML = '<option value="">— jadwal bulan ini belum disusun —</option>';
+    $('#trMentor').disabled = true;
+    $('#trainingMsg').className = 'msg err';
+    $('#trainingMsg').innerHTML = 'Jadwal bulan ini belum disusun, jadi daftar orang Stage belum ada. <button id="btnTrGen" class="primary">Susun jadwal bulan ini</button>';
+    $('#btnTrGen').onclick = () => { S.result[S.month] = generate(); save(); $('#trainingMsg').textContent = ''; renderTraining(); };
+  } else {
+    $('#trMentor').disabled = false;
+    $('#trMentor').innerHTML = '<option value="">— pilih orang Stage —</option>' + list.map(p =>
+      `<option value="${esc(p.name)}">${esc(p.name)} — Stage tgl ${p.dates.join(', ')}</option>`).join('');
+    if(cur && list.some(p => p.name === cur)) $('#trMentor').value = cur;
+  }
   $('#trNamaList').innerHTML = S.roster.map(r => `<option value="${esc(r.name)}">`).join('');
-  $('#trainingList').innerHTML = training().length ? training().map((t, i) => `<div class="aturan-item ${i===trEditIdx?'editing':''}">
-      <span><b>${esc(t.nama)}</b> tandem di Stage dengan ${mentorTxt(t)} · maks ${t.maks}x/bulan</span>
-      <span class="row" style="margin:0"><button data-tedit="${i}">Ubah</button><button data-tdel="${i}">Hapus</button></span></div>`).join('')
-    : '<p class="hint">Belum ada trainee.</p>';
-  $('#trFormTitle').textContent = trEditIdx >= 0 ? 'Ubah trainee' : 'Tambah trainee';
-  $('#btnTraining').textContent = trEditIdx >= 0 ? 'Simpan perubahan' : 'Tambah trainee';
+  $('#trainingList').innerHTML = training().length ? training().map((t, i) => {
+    const d = tandemDates(t.nama);
+    const ket = !S.result[S.month] ? '' : d.length ? ` · ikut tgl ${d.join(', ')} ${MON3()}` : ' · <span style="color:var(--bad)">belum ikut jadwal bulan ini (pasangannya tidak bertugas di Stage)</span>';
+    return `<div class="aturan-item ${i===trEditIdx?'editing':''}"><span><b>${esc(t.nama)}</b> di tandem dengan <b>${t.semua ? 'siapa saja di Stage' : t.mentor.map(esc).join(' / ')}</b>${ket}</span>
+      <span class="row" style="margin:0"><button data-tedit="${i}">Ubah</button><button data-tdel="${i}">Hapus</button></span></div>`;
+  }).join('') : '<p class="hint">Belum ada trainee.</p>';
+  $('#btnTraining').textContent = trEditIdx >= 0 ? 'Simpan' : 'Tambah';
   $('#btnTrainingBatal').hidden = trEditIdx < 0;
 }
-$('#trSemua').onchange = () => renderTraining(true);
 $('#trainingList').addEventListener('click', e => {
   const d = e.target.dataset;
   if(d.tdel !== undefined){
     const t = training()[+d.tdel];
-    if(!confirm(`Hapus ${t.nama} dari daftar training? (Data orangnya di tab Tim tetap ada.)`)) return;
-    training().splice(+d.tdel, 1); trEditIdx = -1; save(); renderTraining();
-    msg('#trainingMsg', true, `${t.nama} dihapus dari daftar training. Tekan "Susun ulang" di tab Jadwal.`);
+    if(!confirm(`Hapus ${t.nama} dari daftar trainee?`)) return;
+    training().splice(+d.tdel, 1); trEditIdx = -1; applyTandem(); renderTraining();
+    msg('#trainingMsg', true, `${t.nama} dihapus. Jadwal di tab 3. Jadwal sudah diperbarui.`);
   } else if(d.tedit !== undefined){
     trEditIdx = +d.tedit; const t = training()[trEditIdx];
-    $('#trNama').value = t.nama; $('#trMaks').value = t.maks || 4; $('#trSemua').checked = !!t.semua;
-    renderTraining();
-    document.querySelectorAll('#trStageList input').forEach(x => x.checked = t.mentor.includes(x.value));
-    $('#trFormTitle').scrollIntoView({behavior:'smooth', block:'center'});
+    $('#trNama').value = t.nama; renderTraining();
+    if(t.mentor[0]) $('#trMentor').value = t.mentor[0];
+    $('#trNama').focus();
   }
 });
-$('#btnTrainingBatal').onclick = () => { trEditIdx = -1; $('#trNama').value = ''; $('#trSemua').checked = false; renderTraining(); $('#trainingMsg').textContent = ''; };
+$('#btnTrainingBatal').onclick = () => { trEditIdx = -1; $('#trNama').value = ''; $('#trMentor').value = ''; renderTraining(); };
 $('#btnTraining').onclick = () => {
-  const nama = $('#trNama').value.trim().replace(/\s+/g, ' ');
-  const semua = $('#trSemua').checked;
-  const mentor = semua ? [] : [...document.querySelectorAll('#trStageList input:checked')].map(x => x.value);
+  const nama = $('#trNama').value.trim().replace(/\s+/g, ' '), mentor = $('#trMentor').value;
   if(!nama){ msg('#trainingMsg', false, 'Isi nama trainee.'); return; }
-  if(!semua && !mentor.length){ msg('#trainingMsg', false, 'Centang minimal satu orang Stage, atau pilih "Siapa saja yang bertugas di Stage".'); return; }
-  if(mentor.some(m => m.toLowerCase() === nama.toLowerCase())){ msg('#trainingMsg', false, 'Trainee tidak bisa tandem dengan dirinya sendiri.'); return; }
+  if(!mentor){ msg('#trainingMsg', false, 'Pilih orang Stage yang menjadi pasangan tandemnya.'); return; }
+  if(mentor.toLowerCase() === nama.toLowerCase()){ msg('#trainingMsg', false, 'Trainee tidak bisa tandem dengan dirinya sendiri.'); return; }
   const dup = training().findIndex(t => t.nama.toLowerCase() === nama.toLowerCase());
-  if(dup >= 0 && dup !== trEditIdx){ msg('#trainingMsg', false, `${nama} sudah ada di daftar training. Pakai tombol Ubah.`); return; }
-  // orang baru → tambahkan ke data tim (tanpa posisi, hanya ikut tandem); wilayah mengikuti mentornya
+  if(dup >= 0 && dup !== trEditIdx){ msg('#trainingMsg', false, `${nama} sudah ada di daftar. Pakai tombol Ubah.`); return; }
+  // orang baru → tambahkan ke data tim (tanpa posisi, hanya ikut tandem); wilayah mengikuti pasangannya
   let r = S.roster.find(x => x.name.toLowerCase() === nama.toLowerCase()), baru = false;
-  if(!r){
-    const wils = new Set((semua ? stagePeople().map(x => x.r) : mentor.map(member).filter(Boolean)).flatMap(m => m.wil.split('')));
-    r = {name: nama, wil: (wils.has('B') ? 'B' : '') + (wils.has('U') ? 'U' : '') || 'B', max: 4, trainee: true, slots: {}};
-    S.roster.push(r); baru = true;
-  }
-  const entry = {nama: r.name, mentor, semua, maks: Math.max(1, parseInt($('#trMaks').value, 10) || 4)};
+  if(!r){ const m = member(mentor); r = {name: nama, wil: m ? m.wil : 'B', max: 4, trainee: true, slots: {}}; S.roster.push(r); baru = true; }
+  const entry = {nama: r.name, mentor: [mentor], semua: false, maks: 99};
   const wasEdit = trEditIdx >= 0;
   if(wasEdit) training()[trEditIdx] = entry; else training().push(entry);
-  trEditIdx = -1; $('#trNama').value = ''; $('#trSemua').checked = false; save();
-  renderTraining(); renderIzin(); renderRoster(); renderAturan();
-  msg('#trainingMsg', true, (wasEdit ? 'Trainee diubah.' : `${r.name} ditambahkan sebagai trainee.`) + (baru ? ' Nama baru ini juga ditambahkan ke tab Tim dan tab Izin.' : '') + ' Tekan "Susun ulang" di tab Jadwal.');
+  trEditIdx = -1; $('#trNama').value = ''; $('#trMentor').value = '';
+  save(); applyTandem(); renderTraining(); renderIzin(); renderRoster(); renderAturan();
+  const d = tandemDates(r.name);
+  msg('#trainingMsg', true, `${r.name} di tandem dengan ${mentor}` + (d.length ? ` pada tgl ${d.join(', ')} ${MON3()}.` : '.') + ' Jadwal di tab 3. Jadwal sudah diperbarui.' + (baru ? ' (Nama baru juga ditambahkan ke tab Izin.)' : ''));
 };
 
 /* ===== Navigasi & init ===== */
@@ -712,6 +720,7 @@ function tab(name){
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab').forEach(t => t.hidden = t.id !== 'tab-' + name);
   if(name === 'jadwal'){ if(!S.result[S.month]) runGenerate(); else renderJadwal(); }
+  if(name === 'training') renderTraining();
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => tab(b.dataset.tab));
 $('#btnGen1').onclick = () => { runGenerate(); tab('jadwal'); };
