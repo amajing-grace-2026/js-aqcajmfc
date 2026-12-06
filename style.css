@@ -6,6 +6,15 @@ header h1{font-size:1.15rem;margin:0 0 8px;text-align:center}
 nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .aturan-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 .aturan-form #atAngka{width:80px}
+.cfg{display:grid;gap:10px}
+.cfg .item{border:1px solid #e3e7ea;border-radius:10px;padding:10px}
+.cfg .item>label:first-child{font-weight:600;display:flex;gap:8px;align-items:center}
+.cfg .item .desc{color:#5b6b75;font-size:.85rem;margin:4px 0 6px}
+.cfg .item .sub{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:.9rem}
+.fixed-rules li{margin:4px 0;font-size:.92rem}
+table.utama{border-collapse:collapse;width:100%;font-size:.88rem}
+table.utama td,table.utama th{border-bottom:1px solid #e3e7ea;padding:4px 6px;text-align:left;vertical-align:top}
+.aturan-item.editing{background:#fff6e5}
 .aturan-item{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #eee;padding:6px 0}
 nav button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:.95rem}
 nav button.active{background:#fff;color:var(--pri);font-weight:600}

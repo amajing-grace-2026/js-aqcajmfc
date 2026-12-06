@@ -18,6 +18,7 @@
     <button data-tab="acara">2. Acara khusus</button>
     <button data-tab="jadwal">3. Jadwal</button>
     <button data-tab="tim">Tim</button>
+    <button data-tab="aturan">Aturan</button>
   </nav>
 </header>
 
@@ -77,33 +78,7 @@
 
   <!-- TAB TIM -->
   <section id="tab-tim" class="tab card no-print" hidden>
-    <h2>Aturan tambahan</h2>
-    <p class="hint">Aturan di sini berlaku untuk semua bulan dan langsung dipakai saat menyusun jadwal.</p>
-    <div id="aturanList"></div>
-    <div class="aturan-form">
-      <select id="atJenis">
-        <option value="tetap">Selalu ditempatkan di…</option>
-        <option value="larang">Tidak boleh di…</option>
-        <option value="max">Maksimal hari tugas per bulan</option>
-        <option value="pagi">Selalu hindari ibadah pagi</option>
-        <option value="pisah">Jangan bertugas di hari yang sama dengan…</option>
-      </select>
-      <select id="atNama"></select>
-      <select id="atNama2" data-for="pisah"></select>
-      <select id="atIbadah" data-for="tetap larang">
-        <option value="*">Semua ibadah</option><option value="VOL">VOLTAGE</option><option value="AOG">ARMY OF GOD</option>
-        <option value="SS12">SUNDAY SERVICE 1-2</option><option value="SS34">SUNDAY SERVICE 3-4</option>
-        <option value="U12">UMUM 1-2 (Utara)</option><option value="U3">AOG-UMUM 3 (Utara)</option><option value="SP">Acara khusus</option>
-      </select>
-      <select id="atPosisi" data-for="tetap larang">
-        <option value="*">Semua posisi</option><option>FOH</option><option>STAGE</option><option>BC</option>
-      </select>
-      <input type="number" id="atAngka" data-for="max" min="0" max="10" value="3" placeholder="hari">
-      <button id="btnAturan" class="primary">Tambah aturan</button>
-    </div>
-    <div id="aturanMsg" class="msg"></div>
-
-    <h2 style="margin-top:22px">Data tim & posisi</h2>
+    <h2>Data tim & posisi</h2>
     <p class="hint">Bobot: 3 = posisi utama, 2 = biasa, 1 = cadangan. <b>max</b> = batas hari tugas per bulan. <b>wil</b>: B = Barat, U = Utara, BU = keduanya.
     Kode slot: VOL_, AOG_, SS12_, SS34_, U12_, U3_, SP_ (acara khusus) + FOH / STAGE / STAGE2 / BC.</p>
     <textarea id="rosterJson" rows="22" spellcheck="false"></textarea>
@@ -112,6 +87,67 @@
       <button id="btnResetRoster">Kembalikan bawaan</button>
     </div>
     <div id="rosterMsg" class="msg"></div>
+  </section>
+
+  <!-- TAB ATURAN -->
+  <section id="tab-aturan" class="tab no-print" hidden>
+    <div class="card">
+      <h2>Aturan dasar penyusunan jadwal</h2>
+      <p class="hint">Inilah aturan yang dipakai mesin penyusun. Ubah sesuai kebutuhan lalu tekan <b>Simpan aturan dasar</b>, kemudian <b>Susun ulang</b> di tab Jadwal.</p>
+      <div id="cfgForm" class="cfg"></div>
+      <div class="row">
+        <button id="btnCfgSave" class="primary">Simpan aturan dasar</button>
+        <button id="btnCfgReset">Kembalikan bawaan</button>
+      </div>
+      <div id="cfgMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Aturan yang selalu berlaku</h2>
+      <ul class="fixed-rules">
+        <li>Orang yang izin "tidak bisa" pada suatu tanggal tidak pernah dijadwalkan di tanggal itu.</li>
+        <li>Batasan "hanya bisa SS 1-2 / SS 3-4" dari tab Izin selalu dipatuhi.</li>
+        <li>Satu orang tidak bertugas dua kali di ibadah yang sama.</li>
+        <li>Slot wajib yang tidak bisa diisi ditandai <b>KOSONG</b> (merah), bukan diisi asal.</li>
+        <li>Orang di luar posisi biasanya hanya dipakai sebagai darurat, dan ditandai di pemeriksaan.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Aturan tambahan</h2>
+      <p class="hint">Aturan per orang. Berlaku untuk semua bulan.</p>
+      <div id="aturanList"></div>
+      <h3 id="atFormTitle">Tambah aturan baru</h3>
+      <div class="aturan-form">
+        <select id="atJenis">
+          <option value="tetap">Selalu ditempatkan di…</option>
+          <option value="larang">Tidak boleh di…</option>
+          <option value="max">Maksimal hari tugas per bulan</option>
+          <option value="pagi">Selalu hindari ibadah pagi</option>
+          <option value="pisah">Jangan bertugas di hari yang sama dengan…</option>
+        </select>
+        <select id="atNama"></select>
+        <select id="atNama2" data-for="pisah"></select>
+        <select id="atIbadah" data-for="tetap larang">
+          <option value="*">Semua ibadah</option><option value="VOL">VOLTAGE</option><option value="AOG">ARMY OF GOD</option>
+          <option value="SS12">SUNDAY SERVICE 1-2</option><option value="SS34">SUNDAY SERVICE 3-4</option>
+          <option value="U12">UMUM 1-2 (Utara)</option><option value="U3">AOG-UMUM 3 (Utara)</option><option value="SP">Acara khusus</option>
+        </select>
+        <select id="atPosisi" data-for="tetap larang">
+          <option value="*">Semua posisi</option><option>FOH</option><option>STAGE</option><option>BC</option>
+        </select>
+        <input type="number" id="atAngka" data-for="max" min="0" max="10" value="3" placeholder="hari">
+        <button id="btnAturan" class="primary">Tambah aturan</button>
+        <button id="btnAturanBatal" hidden>Batal</button>
+      </div>
+      <div id="aturanMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Pemegang posisi utama (dari data Tim)</h2>
+      <p class="hint">Diambil otomatis dari bobot 3 ke atas di tab Tim. Untuk mengubahnya, edit data di tab Tim.</p>
+      <div id="utamaList" class="tablewrap"></div>
+    </div>
   </section>
 </main>
 <footer class="no-print">Data tersimpan di perangkat ini saja.</footer>

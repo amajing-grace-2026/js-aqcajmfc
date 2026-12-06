@@ -99,6 +99,20 @@ function availability(){
 
 /* ===== Aturan tambahan ===== */
 const rules = () => (S.rules = S.rules || []);
+/* ===== Aturan dasar (bisa diubah di tab Aturan) ===== */
+const DEFAULT_CFG = {
+  rataAktif: true,     // pemerataan beban
+  rataLonggar: 0,      // 0 = ketat (mis. 2–3 hari), 1 = longgar (mis. 1–4 hari)
+  rotasiAktif: true,   // rotasi FOH SS 3-4
+  rotasiA: 'Johan', rotasiB: 'Sindra', rotasiMulai: '2027-01-03',
+  maxSlotHari: 2,      // batas slot per orang per hari
+  larangLintas: true,  // tidak boleh Barat & Utara di hari yang sama
+  rangkapBerurutan: true, // rangkap hanya di ibadah berurutan (wilayah sama)
+  bcSabtu: true,       // BC Sabtu diusahakan satu orang untuk VOLTAGE + ARMY OF GOD
+  trainee: true,       // isi slot Stage ke-2 (trainee)
+  pagi: ['SS12', 'U12'],  // ibadah yang dianggap pagi
+};
+const cfg = () => Object.assign({}, DEFAULT_CFG, S.cfg || {});
 const IBADAH_LABEL = {'*':'semua ibadah', VOL:'VOLTAGE', AOG:'ARMY OF GOD', SS12:'SS 1-2', SS34:'SS 3-4', U12:'UMUM 1-2', U3:'AOG-UMUM 3', SP:'acara khusus'};
 const ruleSvc = (ru, svc) => ru.ibadah === '*' || (ru.ibadah === 'SP' ? svc.kind === 'sp' : (svc.id === ru.ibadah || svc.key === ru.ibadah || svc.alt === ru.ibadah));
 const rulePos = (ru, slot) => ru.posisi === '*' || cat(slot.pos) === ru.posisi;
@@ -170,7 +184,7 @@ function buildServices(){
   const mk = (date, id, extra={}) => {
     const base = SVC[id] || {};
     const def = Object.assign({}, base, extra);
-    return {date, dow:new Date(y,m-1,date).getDay(), id, key: def.key || id, name:def.name, wil:def.wil, kind:def.kind, pagi:def.pagi,
+    return {date, dow:new Date(y,m-1,date).getDay(), id, key: def.key || id, name:def.name, wil:def.wil, kind:def.kind, pagi: def.kind === 'sp' ? false : cfg().pagi.includes(id),
       slots: def.pos.map(p => ({pos:p.replace('?',''), opt:p.endsWith('?'), who:null}))};
   };
   const sp = (a) => mk(a.tgl, 'SP', {key:'SP', name:a.nama.toUpperCase(), wil:'B', kind:'sp', pagi:false, pos:['FOH','STAGE', ...(a.stage2?['STAGE2']:['STAGE2?']), 'BC']});
@@ -199,16 +213,18 @@ function weightOf(r, svc, slot, ctx){
   const key = svc.key + '_' + slot.pos;
   let w = r.slots[key] || 0;
   if(svc.alt) w = Math.max(w, r.slots[svc.alt + '_' + slot.pos] || 0); // acara pengganti mewarisi tim ibadah aslinya
-  if(key === 'SS34_FOH' && (r.name === 'Johan' || r.name === 'Sindra')){
+  const C = cfg();
+  if(C.rotasiAktif && key === 'SS34_FOH' && (r.name === C.rotasiA || r.name === C.rotasiB)){
     w = (r.name === ctx.ss34pref[svc.date]) ? 6 : 1;
   }
   if(ruleHits('tetap', r.name, svc, slot)) w = Math.max(w, 10);
   return w;
 }
-// Rotasi FOH SS 3-4 otomatis & bersambung antar bulan: 3 Jan 2027 = Johan, lalu selang-seling tiap Minggu
+// Rotasi FOH SS 3-4 otomatis & bersambung antar bulan: Minggu mulai = orang A, lalu selang-seling tiap Minggu
 function ss34Name(y, m, d){
-  const weeks = Math.round((Date.UTC(y, m-1, d) - Date.UTC(2027, 0, 3)) / (7*864e5));
-  return ((weeks % 2) + 2) % 2 === 0 ? 'Johan' : 'Sindra';
+  const C = cfg(), [sy, sm, sd] = (C.rotasiMulai || '2027-01-03').split('-').map(Number);
+  const weeks = Math.round((Date.UTC(y, m-1, d) - Date.UTC(sy, sm-1, sd)) / (7*864e5));
+  return ((weeks % 2) + 2) % 2 === 0 ? C.rotasiA : C.rotasiB;
 }
 // Target pemerataan: perkiraan rata-rata hari tugas per orang aktif, plus batas atas & bawah
 function loadTarget(svcs, A){
@@ -216,7 +232,8 @@ function loadTarget(svcs, A){
   const E = S.roster.filter(r => A[r.name] && A[r.name].aktif && Object.values(r.slots).some(w => w >= 2));
   let req = 0, opt = 0; svcs.forEach(s => s.slots.forEach(x => x.opt ? opt++ : req++));
   const mean = E.length ? (req + opt * 0.7) / 1.15 / E.length : 0;
-  return {E, mean, hi: Math.max(1, Math.ceil(mean)), lo: Math.max(1, Math.floor(mean))};
+  const L = +cfg().rataLonggar || 0;
+  return {E, mean, hi: Math.max(1, Math.ceil(mean) + L), lo: Math.max(1, Math.floor(mean) - L)};
 }
 function generate(iters = 2500){
   const svcs = buildServices(), A = availability(), [y,m] = ym();
@@ -242,7 +259,7 @@ function generate(iters = 2500){
     flat.push({si, pi, svc, slot, cands, real, top});
   }));
   const dayAdj = (d) => [d-1, d+1];
-  const T = loadTarget(svcs, A);
+  const T = loadTarget(svcs, A), C = cfg();
   let best = null, bestScore = -Infinity;
   for(let it=0; it<iters; it++){
     const order = flat.map(f => ({f, k: (f.top>=5 ? 0 : 1000) + (f.slot.opt ? 500 : 0) + f.real + Math.random()*3}))
@@ -254,26 +271,27 @@ function generate(iters = 2500){
     for(const f of order){
       const {svc, slot} = f, opts = [];
       for(const c of f.cands){
-        if(f.slot.opt && (c.fb || c.w < 1)) continue;
+        if(f.slot.opt && (!C.trainee || c.fb || c.w < 1)) continue;
         const n = c.r.name, today = (on[n] && on[n][svc.date]) || [];
         if(today.includes(svc)) continue;
-        if(today.length >= 2) continue;
-        if(today.some(t => t.wil !== svc.wil)) continue;
+        if(today.length >= C.maxSlotHari) continue;
+        if(C.larangLintas && today.some(t => t.wil !== svc.wil)) continue;
         let s = c.fb ? -30 : c.w * 12;
         const dcount = days[n] || 0;
-        const cap = Math.min(c.r.max || 99, T.hi);
+        const cap = C.rataAktif ? Math.min(c.r.max || 99, T.hi) : (c.r.max || 99);
         if(f.slot.opt && !today.length && dcount + 1 > cap) continue; // slot tambahan tidak boleh melewati batas
         if(!today.length && dcount + 1 > c.rmax) continue;                         // aturan: maksimal hari
         if(c.pisah.some(p => on[p] && on[p][svc.date])) continue;                 // aturan: jangan di hari yang sama
         if(!today.length){
-          s -= 8 * (2*dcount + 1);              // makin sering bertugas, makin mahal
-          if(dcount + 1 > cap) s -= 80;          // di atas batas rata-rata
-          if(dcount < T.lo && !c.fb && T.E.includes(c.r)) s += 10; // dorong yang belum kebagian (di posisinya sendiri)
+          s -= (C.rataAktif ? 8 : 3) * (2*dcount + 1);   // makin sering bertugas, makin mahal
+          if(dcount + 1 > cap) s -= C.rataAktif ? 80 : 35; // di atas batas
+          if(C.rataAktif && dcount < T.lo && !c.fb && T.E.includes(c.r)) s += 10; // dorong yang belum kebagian (di posisinya sendiri)
           if(dayAdj(svc.date).some(d => on[n] && on[n][d])) s -= 2;
         } else {
           const t = today[0], tSlot = t.slots.find(x => x.who === n);
           const pair = ADJ[t.id] === svc.id || (svc.kind === 'sp' && t.kind === 'sat') || (t.kind === 'sp' && svc.kind === 'sat');
-          if(pair && cat(slot.pos) === 'BC' && tSlot && tSlot.pos === 'BC' && svc.kind !== 'sun') s += 8;
+          if(C.rangkapBerurutan && !pair) continue;
+          if(C.bcSabtu && pair && cat(slot.pos) === 'BC' && tSlot && tSlot.pos === 'BC' && svc.kind !== 'sun') s += 8;
           else if(pair) s -= 4;
           else s -= 15;
         }
@@ -293,7 +311,7 @@ function generate(iters = 2500){
       total += ch.s;
     }
     // pemerataan: hukum selisih dari rata-rata dan yang di bawah batas bawah
-    for(const r of T.E){
+    if(C.rataAktif) for(const r of T.E){
       const d = days[r.name] || 0;
       total -= 15 * (d - T.mean) ** 2;
       if(d < T.lo) total -= 80 * (T.lo - d);
@@ -308,7 +326,7 @@ function generate(iters = 2500){
 
 /* ===== Pemeriksaan ===== */
 function check(svcs){
-  const A = availability(), out = [], on = {};
+  const A = availability(), out = [], on = {}, C = cfg(), T = loadTarget(svcs, A);
   svcs.forEach(svc => {
     const seen = new Set();
     svc.slots.forEach(sl => {
@@ -331,15 +349,14 @@ function check(svcs){
     days[n] = Object.keys(on[n]).length;
     for(const d in on[n]){
       const l = [...new Set(on[n][d])];
-      if(new Set(l.map(s => s.wil)).size > 1) out.push(['bad', `Tgl ${d}: ${n} bertugas di Barat & Utara sekaligus`]);
-      if(on[n][d].length > 2) out.push(['bad', `Tgl ${d}: ${n} pegang ${on[n][d].length} slot`]);
+      if(C.larangLintas && new Set(l.map(s => s.wil)).size > 1) out.push(['bad', `Tgl ${d}: ${n} bertugas di Barat & Utara sekaligus`]);
+      if(on[n][d].length > C.maxSlotHari) out.push(['bad', `Tgl ${d}: ${n} pegang ${on[n][d].length} slot (batas ${C.maxSlotHari})`]);
       for(const p of rulePisah(n)) if(n < p && on[p] && on[p][d]) out.push(['bad', `Tgl ${d}: ${n} dan ${p} bertugas di hari yang sama (aturan tambahan)`]);
     }
     if(days[n] > ruleMax(n)) out.push(['bad', `${n}: ${days[n]} hari tugas, melebihi aturan maksimal ${ruleMax(n)}`]);
-    const r = member(n), T = loadTarget(svcs, A); if(r && days[n] > T.hi) out.push(['warn', `${n}: ${days[n]} hari tugas, di atas batas pemerataan (${T.hi})`]);
+    if(C.rataAktif && member(n) && days[n] > T.hi) out.push(['warn', `${n}: ${days[n]} hari tugas, di atas batas pemerataan (${T.hi})`]);
   }
-  const T = loadTarget(svcs, A);
-  for(const r of T.E) if((days[r.name]||0) < T.lo) out.push(['warn', `${r.name}: hanya ${days[r.name]||0} hari tugas, di bawah batas pemerataan (${T.lo})`]);
+  if(C.rataAktif) for(const r of T.E) if((days[r.name]||0) < T.lo) out.push(['warn', `${r.name}: hanya ${days[r.name]||0} hari tugas, di bawah batas pemerataan (${T.lo})`]);
   return {issues: out, days, T};
 }
 
@@ -464,35 +481,111 @@ $('#btnSaveRoster').onclick = () => {
   try{
     const r = JSON.parse($('#rosterJson').value);
     if(!Array.isArray(r) || r.some(x => !x.name || !x.slots || !x.wil)) throw new Error('Setiap orang wajib punya name, wil, slots');
-    S.roster = r; save(); $('#rosterMsg').className='msg ok'; $('#rosterMsg').textContent='Tersimpan.'; renderIzin();
+    S.roster = r; save(); $('#rosterMsg').className='msg ok'; $('#rosterMsg').textContent='Tersimpan.'; renderIzin(); renderAturan();
   }catch(e){ $('#rosterMsg').className='msg err'; $('#rosterMsg').textContent='Gagal: ' + e.message; }
 };
 $('#btnResetRoster').onclick = () => { if(confirm('Kembalikan data tim bawaan?')){ S.roster = structuredClone(DEFAULT_ROSTER); save(); renderRoster(); renderIzin(); renderAturan(); } };
 
-/* ===== Form aturan tambahan ===== */
+/* ===== Tab Aturan ===== */
+let editIdx = -1; // indeks aturan tambahan yang sedang diubah (-1 = tambah baru)
+const msg = (id, ok, t) => { $(id).className = 'msg ' + (ok ? 'ok' : 'err'); $(id).textContent = t; };
 function renderAturan(){
   const opts = S.roster.map(r => `<option>${esc(r.name)}</option>`).join('');
   for(const id of ['#atNama', '#atNama2']){ const v = $(id).value; $(id).innerHTML = opts; if(v) $(id).value = v; }
   const l = rules();
-  $('#aturanList').innerHTML = l.length ? l.map((ru,i) => `<div class="aturan-item"><span>${ruleText(ru)}</span><button data-del="${i}">Hapus</button></div>`).join('')
+  $('#aturanList').innerHTML = l.length ? l.map((ru,i) => `<div class="aturan-item ${i===editIdx?'editing':''}"><span>${ruleText(ru)}</span>
+      <span class="row" style="margin:0"><button data-edit="${i}">Ubah</button><button data-del="${i}">Hapus</button></span></div>`).join('')
     : '<p class="hint">Belum ada aturan tambahan.</p>';
   const j = $('#atJenis').value;
   document.querySelectorAll('.aturan-form [data-for]').forEach(el => el.hidden = !el.dataset.for.split(' ').includes(j));
+  $('#atFormTitle').textContent = editIdx >= 0 ? 'Ubah aturan' : 'Tambah aturan baru';
+  $('#btnAturan').textContent = editIdx >= 0 ? 'Simpan perubahan' : 'Tambah aturan';
+  $('#btnAturanBatal').hidden = editIdx < 0;
+  renderCfg(); renderUtama();
 }
 $('#atJenis').onchange = renderAturan;
 $('#aturanList').addEventListener('click', e => {
-  if(e.target.dataset.del === undefined) return;
-  rules().splice(+e.target.dataset.del, 1); save(); renderAturan();
-  $('#aturanMsg').className = 'msg ok'; $('#aturanMsg').textContent = 'Aturan dihapus. Tekan "Susun ulang" agar jadwal ikut berubah.';
+  const d = e.target.dataset;
+  if(d.del !== undefined){
+    if(!confirm('Hapus aturan ini?')) return;
+    rules().splice(+d.del, 1); if(editIdx === +d.del) editIdx = -1; else if(editIdx > +d.del) editIdx--;
+    save(); renderAturan(); msg('#aturanMsg', true, 'Aturan dihapus. Tekan "Susun ulang" di tab Jadwal agar jadwal ikut berubah.');
+  } else if(d.edit !== undefined){
+    editIdx = +d.edit; const ru = rules()[editIdx];
+    $('#atJenis').value = ru.jenis; $('#atNama').value = ru.nama;
+    if(ru.nama2) $('#atNama2').value = ru.nama2;
+    if(ru.ibadah) $('#atIbadah').value = ru.ibadah;
+    if(ru.posisi) $('#atPosisi').value = ru.posisi;
+    if(ru.angka !== undefined) $('#atAngka').value = ru.angka;
+    renderAturan(); $('#atFormTitle').scrollIntoView({behavior:'smooth', block:'center'});
+  }
 });
+$('#btnAturanBatal').onclick = () => { editIdx = -1; renderAturan(); $('#aturanMsg').textContent = ''; };
 $('#btnAturan').onclick = () => {
   const ru = {jenis: $('#atJenis').value, nama: $('#atNama').value};
   if(ru.jenis === 'tetap' || ru.jenis === 'larang'){ ru.ibadah = $('#atIbadah').value; ru.posisi = $('#atPosisi').value; }
   if(ru.jenis === 'max'){ ru.angka = Math.max(0, parseInt($('#atAngka').value, 10) || 0); }
-  if(ru.jenis === 'pisah'){ ru.nama2 = $('#atNama2').value; if(ru.nama2 === ru.nama){ $('#aturanMsg').className='msg err'; $('#aturanMsg').textContent='Pilih dua orang yang berbeda.'; return; } }
-  rules().push(ru); save(); renderAturan();
-  $('#aturanMsg').className = 'msg ok'; $('#aturanMsg').textContent = 'Aturan ditambahkan. Tekan "Susun ulang" agar jadwal ikut berubah.';
+  if(ru.jenis === 'pisah'){ ru.nama2 = $('#atNama2').value; if(ru.nama2 === ru.nama){ msg('#aturanMsg', false, 'Pilih dua orang yang berbeda.'); return; } }
+  const wasEdit = editIdx >= 0;
+  if(wasEdit) rules()[editIdx] = ru; else rules().push(ru);
+  editIdx = -1; save(); renderAturan();
+  msg('#aturanMsg', true, (wasEdit ? 'Aturan diubah.' : 'Aturan ditambahkan.') + ' Tekan "Susun ulang" di tab Jadwal agar jadwal ikut berubah.');
 };
+
+/* Aturan dasar */
+const SVC_LIST = ['VOL','AOG','SS12','SS34','U12','U3'];
+function renderCfg(){
+  const C = cfg(), names = S.roster.map(r => r.name);
+  const sel = (id, v) => `<select id="${id}">${names.map(n => `<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
+  const chk = (id, v) => `<input type="checkbox" id="${id}" ${v?'checked':''}>`;
+  $('#cfgForm').innerHTML = `
+  <div class="item"><label>${chk('cRata', C.rataAktif)} Pemerataan beban tugas</label>
+    <div class="desc">Setiap orang aktif ditarget mendapat jumlah hari tugas yang hampir sama (di sekitar rata-rata bulan itu). Lebih diutamakan daripada pemegang posisi tetap.</div>
+    <div class="sub">Rentang target: <select id="cLonggar"><option value="0" ${+C.rataLonggar===0?'selected':''}>Ketat (mis. 2–3 hari)</option><option value="1" ${+C.rataLonggar===1?'selected':''}>Longgar (mis. 1–4 hari)</option></select></div></div>
+  <div class="item"><label>${chk('cRotasi', C.rotasiAktif)} Rotasi FOH SUNDAY SERVICE 3-4</label>
+    <div class="desc">Dua orang bergantian tiap Minggu, bersambung antar bulan.</div>
+    <div class="sub">${sel('cRotA', C.rotasiA)} ↔ ${sel('cRotB', C.rotasiB)} · <span>orang pertama bertugas pada Minggu</span><input type="date" id="cRotMulai" value="${esc(C.rotasiMulai)}"></div></div>
+  <div class="item"><label>Ibadah pagi</label>
+    <div class="desc">Orang dengan tanda "hindari pagi" dijauhkan dari ibadah ini (kecuali terpaksa).</div>
+    <div class="sub">${SVC_LIST.map(id => `<label><input type="checkbox" class="cPagi" value="${id}" ${C.pagi.includes(id)?'checked':''}> ${SVC[id].name}</label>`).join('')}</div></div>
+  <div class="item"><label>Batas slot per orang per hari</label>
+    <div class="sub"><select id="cMaxSlot">${[1,2,3].map(n => `<option ${n===+C.maxSlotHari?'selected':''}>${n}</option>`).join('')}</select> slot</div></div>
+  <div class="item"><label>${chk('cRangkap', C.rangkapBerurutan)} Rangkap hanya di ibadah berurutan</label>
+    <div class="desc">Kalau satu orang pegang 2 slot di hari yang sama, harus di ibadah yang berurutan di wilayah yang sama (mis. VOLTAGE + ARMY OF GOD, SS 1-2 + SS 3-4).</div></div>
+  <div class="item"><label>${chk('cLintas', C.larangLintas)} Tidak boleh Barat & Utara di hari yang sama</label></div>
+  <div class="item"><label>${chk('cBC', C.bcSabtu)} BC Sabtu satu orang untuk VOLTAGE + ARMY OF GOD</label>
+    <div class="desc">Diusahakan, bukan wajib.</div></div>
+  <div class="item"><label>${chk('cTrainee', C.trainee)} Isi slot Stage ke-2 (trainee)</label>
+    <div class="desc">Trainee (Jonson, Miko, Tito, Marvel, dll.) dipasangkan dengan senior di SS 1-2 dan AOG-UMUM 3 bila jatahnya masih ada.</div></div>`;
+}
+$('#btnCfgSave').onclick = () => {
+  const a = $('#cRotA').value, b = $('#cRotB').value;
+  if($('#cRotasi').checked && a === b){ msg('#cfgMsg', false, 'Rotasi harus dua orang yang berbeda.'); return; }
+  S.cfg = {
+    rataAktif: $('#cRata').checked, rataLonggar: +$('#cLonggar').value,
+    rotasiAktif: $('#cRotasi').checked, rotasiA: a, rotasiB: b, rotasiMulai: $('#cRotMulai').value || DEFAULT_CFG.rotasiMulai,
+    pagi: [...document.querySelectorAll('.cPagi:checked')].map(x => x.value),
+    maxSlotHari: +$('#cMaxSlot').value, rangkapBerurutan: $('#cRangkap').checked,
+    larangLintas: $('#cLintas').checked, bcSabtu: $('#cBC').checked, trainee: $('#cTrainee').checked,
+  };
+  save(); renderCfg(); msg('#cfgMsg', true, 'Aturan dasar disimpan. Tekan "Susun ulang" di tab Jadwal agar jadwal ikut berubah.');
+};
+$('#btnCfgReset').onclick = () => { if(confirm('Kembalikan semua aturan dasar ke bawaan?')){ delete S.cfg; save(); renderCfg(); msg('#cfgMsg', true, 'Aturan dasar dikembalikan ke bawaan.'); } };
+
+/* Pemegang posisi utama, dibaca dari data Tim */
+function renderUtama(){
+  const POS = ['FOH','STAGE','STAGE2','BC'], groups = [...SVC_LIST, 'SP'], label = {...Object.fromEntries(SVC_LIST.map(k => [k, SVC[k].name])), SP:'ACARA KHUSUS'};
+  let rows = '';
+  for(const g of groups){
+    const cells = POS.map(p => {
+      const l = S.roster.filter(r => (r.slots[g+'_'+p]||0) >= 3).sort((a,b) => b.slots[g+'_'+p] - a.slots[g+'_'+p]).map(r => esc(r.name) + (r.slots[g+'_'+p] >= 5 ? ' ★' : ''));
+      return `<td>${l.join(', ') || '—'}</td>`;
+    }).join('');
+    rows += `<tr><td><b>${label[g]}</b></td>${cells}</tr>`;
+  }
+  $('#utamaList').innerHTML = `<table class="utama"><tr><th>Ibadah</th><th>FOH</th><th>Stage</th><th>Stage 2</th><th>BC</th></tr>${rows}</table>
+    <p class="hint">★ = pemegang tetap (bobot 5 ke atas). Aturan tambahan "Selalu ditempatkan di…" tidak tampil di sini, lihat daftar di atas.</p>`;
+}
 
 /* ===== Navigasi & init ===== */
 function tab(name){
