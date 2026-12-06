@@ -84,7 +84,25 @@ function availability(){
     const z = iz[r.name];
     A[r.name] = {off: parseDays(z.off, max), pagi: z.pagi, only: z.only, aktif: z.aktif};
   }
+  for(const ru of rules()) if(ru.jenis === 'pagi' && A[ru.nama]) A[ru.nama].pagi = true;
   return A;
+}
+
+/* ===== Aturan tambahan ===== */
+const rules = () => (S.rules = S.rules || []);
+const IBADAH_LABEL = {'*':'semua ibadah', VOL:'VOLTAGE', AOG:'ARMY OF GOD', SS12:'SS 1-2', SS34:'SS 3-4', U12:'UMUM 1-2', U3:'AOG-UMUM 3', SP:'acara khusus'};
+const ruleSvc = (ru, svc) => ru.ibadah === '*' || (ru.ibadah === 'SP' ? svc.kind === 'sp' : (svc.id === ru.ibadah || svc.key === ru.ibadah || svc.alt === ru.ibadah));
+const rulePos = (ru, slot) => ru.posisi === '*' || cat(slot.pos) === ru.posisi;
+const ruleHits = (jenis, name, svc, slot) => rules().some(ru => ru.jenis === jenis && ru.nama === name && ruleSvc(ru, svc) && rulePos(ru, slot));
+const ruleMax = name => { const l = rules().filter(ru => ru.jenis === 'max' && ru.nama === name).map(ru => ru.angka); return l.length ? Math.min(...l) : Infinity; };
+const rulePisah = name => rules().filter(ru => ru.jenis === 'pisah' && (ru.nama === name || ru.nama2 === name)).map(ru => ru.nama === name ? ru.nama2 : ru.nama);
+function ruleText(ru){
+  const tempat = `${IBADAH_LABEL[ru.ibadah]} (${ru.posisi === '*' ? 'semua posisi' : ru.posisi})`;
+  return ru.jenis === 'tetap' ? `<b>${esc(ru.nama)}</b> selalu ditempatkan di ${tempat}`
+    : ru.jenis === 'larang' ? `<b>${esc(ru.nama)}</b> tidak boleh di ${tempat}`
+    : ru.jenis === 'max' ? `<b>${esc(ru.nama)}</b> maksimal ${ru.angka} hari tugas per bulan`
+    : ru.jenis === 'pagi' ? `<b>${esc(ru.nama)}</b> selalu dihindarkan dari ibadah pagi`
+    : `<b>${esc(ru.nama)}</b> dan <b>${esc(ru.nama2)}</b> tidak bertugas di hari yang sama`;
 }
 
 /* ===== Parser teks WA ===== */
@@ -175,14 +193,18 @@ function weightOf(r, svc, slot, ctx){
   if(key === 'SS34_FOH' && (r.name === 'Johan' || r.name === 'Sindra')){
     w = (r.name === ctx.ss34pref[svc.date]) ? 6 : 1;
   }
+  if(ruleHits('tetap', r.name, svc, slot)) w = Math.max(w, 10);
   return w;
+}
+// Rotasi FOH SS 3-4 otomatis & bersambung antar bulan: 3 Jan 2027 = Johan, lalu selang-seling tiap Minggu
+function ss34Name(y, m, d){
+  const weeks = Math.round((Date.UTC(y, m-1, d) - Date.UTC(2027, 0, 3)) / (7*864e5));
+  return ((weeks % 2) + 2) % 2 === 0 ? 'Johan' : 'Sindra';
 }
 function generate(iters = 2500){
   const svcs = buildServices(), A = availability(), [y,m] = ym();
-  // urutan Minggu untuk rotasi Johan/Sindra
-  const startName = S.start[S.month] || 'Johan', other = startName === 'Johan' ? 'Sindra' : 'Johan';
-  const ss34pref = {}; let i = 0;
-  svcs.filter(s => s.id === 'SS34').forEach(s => { ss34pref[s.date] = i++ % 2 === 0 ? startName : other; });
+  const ss34pref = {};
+  svcs.filter(s => s.id === 'SS34').forEach(s => { ss34pref[s.date] = ss34Name(y, m, s.date); });
   const ctx = {ss34pref};
   // kandidat per slot
   const flat = [];
@@ -192,11 +214,13 @@ function generate(iters = 2500){
       const a = A[r.name];
       if(!a.aktif || a.off.has(svc.date)) continue;
       if(a.only && a.only !== svc.id) continue;
+      if(ruleHits('larang', r.name, svc, slot)) continue;
       const w = weightOf(r, svc, slot, ctx);
       if(w > 0) cands.push({r, w});
       else if(!slot.opt && r.wil.includes(svc.wil) && Object.keys(r.slots).some(k => cat(k.split('_')[1]) === cat(slot.pos)))
         cands.push({r, w:0, fb:true});
     }
+    cands.forEach(c => { c.rmax = ruleMax(c.r.name); c.pisah = rulePisah(c.r.name); });
     const real = cands.filter(c => !c.fb).length, top = Math.max(0, ...cands.map(c => c.w));
     flat.push({si, pi, svc, slot, cands, real, top});
   }));
@@ -220,6 +244,8 @@ function generate(iters = 2500){
         let s = c.fb ? -30 : c.w * 12;
         const dcount = days[n] || 0;
         if(f.slot.opt && !today.length && dcount + 1 > (c.r.max || 4)) continue; // slot tambahan tidak boleh melewati batas
+        if(!today.length && dcount + 1 > c.rmax) continue;                         // aturan: maksimal hari
+        if(c.pisah.some(p => on[p] && on[p][svc.date])) continue;                 // aturan: jangan di hari yang sama
         if(!today.length){
           s -= 3 * (2*dcount + 1);
           if(dcount + 1 > (c.r.max || 4)) s -= 35;
@@ -271,6 +297,7 @@ function check(svcs){
       if(a.off.has(svc.date)) out.push(['bad', `${tag}: ${n} izin tidak bisa tgl ini`]);
       if(!a.aktif) out.push(['bad', `${tag}: ${n} ditandai tidak aktif`]);
       if(a.only && a.only !== svc.id) out.push(['bad', `${tag}: ${n} hanya bisa ${a.only === 'SS34' ? 'SS 3-4' : 'SS 1-2'}`]);
+      if(ruleHits('larang', n, svc, sl)) out.push(['bad', `${tag}: ${n} melanggar aturan tambahan (tidak boleh di sini)`]);
       if(a.pagi && svc.pagi) out.push(['warn', `${tag}: ${n} minta dihindarkan dari ibadah pagi`]);
       if(!r.slots[svc.key+'_'+sl.pos] && !(svc.alt && r.slots[svc.alt+'_'+sl.pos]) && !(sl.pos==='STAGE2' && r.slots[svc.key+'_STAGE'])) out.push(['warn', `${tag}: ${n} di luar posisi biasanya (darurat)`]);
       on[n] = on[n] || {}; (on[n][svc.date] = on[n][svc.date] || []).push(svc);
@@ -283,7 +310,9 @@ function check(svcs){
       const l = [...new Set(on[n][d])];
       if(new Set(l.map(s => s.wil)).size > 1) out.push(['bad', `Tgl ${d}: ${n} bertugas di Barat & Utara sekaligus`]);
       if(on[n][d].length > 2) out.push(['bad', `Tgl ${d}: ${n} pegang ${on[n][d].length} slot`]);
+      for(const p of rulePisah(n)) if(n < p && on[p] && on[p][d]) out.push(['bad', `Tgl ${d}: ${n} dan ${p} bertugas di hari yang sama (aturan tambahan)`]);
     }
+    if(days[n] > ruleMax(n)) out.push(['bad', `${n}: ${days[n]} hari tugas, melebihi aturan maksimal ${ruleMax(n)}`]);
     const r = member(n); if(r && days[n] > (r.max||4)) out.push(['warn', `${n}: ${days[n]} hari tugas (batas ${r.max||4})`]);
   }
   return {issues: out, days};
@@ -364,7 +393,8 @@ function renderJadwal(){
     bad.map(x=>`<li class="bad">❌ ${esc(x[1])}</li>`).join('')}${warn.map(x=>`<li class="warn">⚠️ ${esc(x[1])}</li>`).join('')}</ul>
     <p class="hint">Merah = melanggar aturan keras / slot kosong. Oranye = aturan lunak. Nama bisa diganti langsung lewat kotak pilihan di tabel.</p>`;
   const A = availability();
-  $('#bebanOut').innerHTML = `<h2>Beban tugas (hari)</h2><div class="beban">${S.roster.filter(r=>A[r.name].aktif).map(r => {
+  $('#bebanOut').innerHTML = `<h2>Beban tugas (hari)</h2><div class="beban">${S.roster.filter(r=>A[r.name].aktif)
+    .slice().sort((a,b) => (days[b.name]||0) - (days[a.name]||0) || a.name.localeCompare(b.name)).map(r => {
     const n = days[r.name]||0; return `<span class="${n===0?'zero':n>(r.max||4)?'hi':''}">${esc(r.name)}: ${n}</span>`; }).join('')}</div>`;
 }
 $('#jadwalOut').addEventListener('change', e => {
@@ -409,7 +439,32 @@ $('#btnSaveRoster').onclick = () => {
     S.roster = r; save(); $('#rosterMsg').className='msg ok'; $('#rosterMsg').textContent='Tersimpan.'; renderIzin();
   }catch(e){ $('#rosterMsg').className='msg err'; $('#rosterMsg').textContent='Gagal: ' + e.message; }
 };
-$('#btnResetRoster').onclick = () => { if(confirm('Kembalikan data tim bawaan?')){ S.roster = structuredClone(DEFAULT_ROSTER); save(); renderRoster(); renderIzin(); } };
+$('#btnResetRoster').onclick = () => { if(confirm('Kembalikan data tim bawaan?')){ S.roster = structuredClone(DEFAULT_ROSTER); save(); renderRoster(); renderIzin(); renderAturan(); } };
+
+/* ===== Form aturan tambahan ===== */
+function renderAturan(){
+  const opts = S.roster.map(r => `<option>${esc(r.name)}</option>`).join('');
+  for(const id of ['#atNama', '#atNama2']){ const v = $(id).value; $(id).innerHTML = opts; if(v) $(id).value = v; }
+  const l = rules();
+  $('#aturanList').innerHTML = l.length ? l.map((ru,i) => `<div class="aturan-item"><span>${ruleText(ru)}</span><button data-del="${i}">Hapus</button></div>`).join('')
+    : '<p class="hint">Belum ada aturan tambahan.</p>';
+  const j = $('#atJenis').value;
+  document.querySelectorAll('.aturan-form [data-for]').forEach(el => el.hidden = !el.dataset.for.split(' ').includes(j));
+}
+$('#atJenis').onchange = renderAturan;
+$('#aturanList').addEventListener('click', e => {
+  if(e.target.dataset.del === undefined) return;
+  rules().splice(+e.target.dataset.del, 1); save(); renderAturan();
+  $('#aturanMsg').className = 'msg ok'; $('#aturanMsg').textContent = 'Aturan dihapus. Tekan "Susun ulang" agar jadwal ikut berubah.';
+});
+$('#btnAturan').onclick = () => {
+  const ru = {jenis: $('#atJenis').value, nama: $('#atNama').value};
+  if(ru.jenis === 'tetap' || ru.jenis === 'larang'){ ru.ibadah = $('#atIbadah').value; ru.posisi = $('#atPosisi').value; }
+  if(ru.jenis === 'max'){ ru.angka = Math.max(0, parseInt($('#atAngka').value, 10) || 0); }
+  if(ru.jenis === 'pisah'){ ru.nama2 = $('#atNama2').value; if(ru.nama2 === ru.nama){ $('#aturanMsg').className='msg err'; $('#aturanMsg').textContent='Pilih dua orang yang berbeda.'; return; } }
+  rules().push(ru); save(); renderAturan();
+  $('#aturanMsg').className = 'msg ok'; $('#aturanMsg').textContent = 'Aturan ditambahkan. Tekan "Susun ulang" agar jadwal ikut berubah.';
+};
 
 /* ===== Navigasi & init ===== */
 function tab(name){
@@ -428,10 +483,9 @@ $('#btnParse').onclick = () => {
 };
 $('#btnClearIzin').onclick = () => { if(confirm('Hapus semua izin bulan ini?')){ delete S.izin[S.month]; save(); renderIzin(); } };
 $('#bulan').onchange = e => { if(e.target.value){ S.month = e.target.value; save(); refresh(); } };
-$('#startSS34').onchange = e => { S.start[S.month] = e.target.value; save(); };
 function refresh(){
-  $('#bulan').value = S.month; $('#startSS34').value = S.start[S.month] || 'Johan';
-  renderIzin(); renderAcara(); renderRoster();
+  $('#bulan').value = S.month;
+  renderIzin(); renderAcara(); renderRoster(); renderAturan();
   if(!$('#tab-jadwal').hidden) renderJadwal();
 }
 refresh();

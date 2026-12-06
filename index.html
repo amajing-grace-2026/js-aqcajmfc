@@ -26,9 +26,6 @@
     <label>Bulan
       <input type="month" id="bulan">
     </label>
-    <label>FOH SS 3-4 Minggu pertama
-      <select id="startSS34"><option>Johan</option><option>Sindra</option></select>
-    </label>
   </section>
 
   <!-- TAB IZIN -->
@@ -80,7 +77,33 @@
 
   <!-- TAB TIM -->
   <section id="tab-tim" class="tab card no-print" hidden>
-    <h2>Data tim & posisi</h2>
+    <h2>Aturan tambahan</h2>
+    <p class="hint">Aturan di sini berlaku untuk semua bulan dan langsung dipakai saat menyusun jadwal.</p>
+    <div id="aturanList"></div>
+    <div class="aturan-form">
+      <select id="atJenis">
+        <option value="tetap">Selalu ditempatkan di…</option>
+        <option value="larang">Tidak boleh di…</option>
+        <option value="max">Maksimal hari tugas per bulan</option>
+        <option value="pagi">Selalu hindari ibadah pagi</option>
+        <option value="pisah">Jangan bertugas di hari yang sama dengan…</option>
+      </select>
+      <select id="atNama"></select>
+      <select id="atNama2" data-for="pisah"></select>
+      <select id="atIbadah" data-for="tetap larang">
+        <option value="*">Semua ibadah</option><option value="VOL">VOLTAGE</option><option value="AOG">ARMY OF GOD</option>
+        <option value="SS12">SUNDAY SERVICE 1-2</option><option value="SS34">SUNDAY SERVICE 3-4</option>
+        <option value="U12">UMUM 1-2 (Utara)</option><option value="U3">AOG-UMUM 3 (Utara)</option><option value="SP">Acara khusus</option>
+      </select>
+      <select id="atPosisi" data-for="tetap larang">
+        <option value="*">Semua posisi</option><option>FOH</option><option>STAGE</option><option>BC</option>
+      </select>
+      <input type="number" id="atAngka" data-for="max" min="0" max="10" value="3" placeholder="hari">
+      <button id="btnAturan" class="primary">Tambah aturan</button>
+    </div>
+    <div id="aturanMsg" class="msg"></div>
+
+    <h2 style="margin-top:22px">Data tim & posisi</h2>
     <p class="hint">Bobot: 3 = posisi utama, 2 = biasa, 1 = cadangan. <b>max</b> = batas hari tugas per bulan. <b>wil</b>: B = Barat, U = Utara, BU = keduanya.
     Kode slot: VOL_, AOG_, SS12_, SS34_, U12_, U3_, SP_ (acara khusus) + FOH / STAGE / STAGE2 / BC.</p>
     <textarea id="rosterJson" rows="22" spellcheck="false"></textarea>
