@@ -14,6 +14,11 @@ nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .fixed-rules li{margin:4px 0;font-size:.92rem}
 table.utama{border-collapse:collapse;width:100%;font-size:.88rem}
 table.utama td,table.utama th{border-bottom:1px solid #e3e7ea;padding:4px 6px;text-align:left;vertical-align:top}
+td.p .tandem{display:block;white-space:nowrap;font-size:.8em;color:#7a4b00;border-top:1px dotted #b08a4a}
+td.p .tandem select{font-size:1em;color:#7a4b00;font-style:italic;max-width:90px;display:inline-block;width:auto}
+td.p .tandem small{font-size:.85em}
+.beban-tr{margin-top:8px;font-size:.85rem}
+.aturan-item .row{flex-wrap:nowrap;flex-shrink:0}
 .aturan-item.editing{background:#fff6e5}
 .aturan-item{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #eee;padding:6px 0}
 nav button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:.95rem}
