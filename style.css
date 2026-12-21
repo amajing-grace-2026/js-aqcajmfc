@@ -97,3 +97,8 @@ footer{text-align:center;color:#889;font-size:.8rem;padding:16px}
   td.p select{appearance:none;-webkit-appearance:none}
   .tab[hidden]{display:none}#tab-jadwal{display:block!important}
 }
+td.p.st{position:relative;padding-right:50px}
+td.p .pm{position:absolute;right:3px;top:50%;transform:translateY(-50%);display:flex;flex-direction:row;gap:3px}
+td.p .pm button{width:22px;height:20px;padding:0;line-height:1;font-size:.9em;border:1px solid #9aa7b0;border-radius:4px;background:#fff;cursor:pointer}
+td.p .pm button:disabled{opacity:.3;cursor:default}
+@media print{ td.p .pm{display:none} td.p.st{padding-right:4px} }
