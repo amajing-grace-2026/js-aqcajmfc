@@ -365,7 +365,7 @@ function check(svcs){
       if(seen.has(n)) out.push(['bad', `${tag}: ${n} dobel di ibadah yang sama`]); seen.add(n);
       if(a.off.has(svc.date)) out.push(['bad', `${tag}: ${n} izin tidak bisa tgl ini`]);
       if(!a.aktif) out.push(['bad', `${tag}: ${n} ditandai tidak aktif`]);
-      if(a.only && a.only !== svc.id) out.push(['bad', `${tag}: ${n} hanya bisa ${a.only === 'SS34' ? 'SS 3-4' : 'SS 1-2'}`]);
+      if(a.only && a.only !== svc.id) out.push(['bad', `${tag}: ${n} hanya bisa ${IBADAH_LABEL[a.only] || a.only}`]);
       if(ruleHits('larang', n, svc, sl)) out.push(['bad', `${tag}: ${n} melanggar aturan tambahan (tidak boleh di sini)`]);
       if(a.pagi && svc.pagi) out.push(['warn', `${tag}: ${n} minta dihindarkan dari ibadah pagi`]);
       if(!r.slots[svc.key+'_'+sl.pos] && !(svc.alt && r.slots[svc.alt+'_'+sl.pos]) && !(sl.pos==='STAGE2' && r.slots[svc.key+'_STAGE'])) out.push(['warn', `${tag}: ${n} di luar posisi biasanya (darurat)`]);
@@ -416,7 +416,7 @@ function renderIzin(){
       <td><b>${esc(r.name)}</b><br><small>${r.wil==='U'?'Utara':r.wil==='BU'?'Barat+Utara':'Barat'}${r.trainee?' · trainee':''}</small></td>
       <td><input type="text" data-f="off" value="${esc(z.off)}" placeholder="—"></td>
       <td><label><input type="checkbox" data-f="pagi" ${z.pagi?'checked':''}> hindari pagi</label></td>
-      <td><select data-f="only"><option value="">semua ibadah</option><option value="SS12" ${z.only==='SS12'?'selected':''}>hanya SS 1-2</option><option value="SS34" ${z.only==='SS34'?'selected':''}>hanya SS 3-4</option></select></td>
+      <td><select data-f="only"><option value="">semua ibadah</option><option value="SS12" ${z.only==='SS12'?'selected':''}>hanya SS 1-2</option><option value="SS34" ${z.only==='SS34'?'selected':''}>hanya SS 3-4</option><option value="AOG" ${z.only==='AOG'?'selected':''}>AOG saja</option><option value="VOL" ${z.only==='VOL'?'selected':''}>Voltage saja</option></select></td>
       <td><label><input type="checkbox" data-f="aktif" ${z.aktif?'checked':''}> aktif</label></td></tr>`;
   }).join('');
   $('#izinTable').innerHTML = `<tr><th>Nama</th><th>Tidak bisa tgl (${BULAN[m-1]} ${y})</th><th></th><th>Batasan</th><th></th></tr>` + rows;
