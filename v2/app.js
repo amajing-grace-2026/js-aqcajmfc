@@ -723,7 +723,29 @@ function cellSelect(svcIdx, slotIdx, who, opt, flag, locked){
   return `<select data-s="${svcIdx}.${slotIdx}" class="${!who && !opt ? 'empty' : ''} ${flag?'flag':''} ${locked?'locked':''}"><option value="">${opt?'—':'KOSONG'}</option>${names.map(n => `<option ${n===who?'selected':''}>${esc(n)}</option>`).join('')}</select>${lk}`;
 }
 // tombol kunci di tabel jadwal
+/* Tombol + / − di kolom Stage: tambah/kurangi baris (maks 3 orang, min 1) */
+const STAGE_MAX = 3;
+const stageRows = s => s.slots.filter(x => cat(x.pos) === 'STAGE').reduce((n, x) => n + 1 + (x.tandem ? 1 : 0), 0);
+function stagePlusMinus(i, plus){
+  const s = S.result[S.month][i], n = stageRows(s);
+  if(plus){
+    if(n >= STAGE_MAX) return;
+    // baris baru diletakkan tepat setelah slot Stage terakhir, diisi manual
+    let last = -1; s.slots.forEach((x, j) => { if(cat(x.pos) === 'STAGE') last = j; });
+    s.slots.splice(last + 1, 0, {pos:'STAGE2', who:null, opt:true, manual:true});
+  } else {
+    if(n <= 1) return;
+    // hapus baris paling bawah: tandem dulu (kalau ada), lalu slot Stage ke-2 terakhir
+    const idx = s.slots.map((x, j) => j).filter(j => cat(s.slots[j].pos) === 'STAGE');
+    const st2 = idx.filter(j => s.slots[j].pos === 'STAGE2'), j = st2.length ? st2[st2.length-1] : idx[idx.length-1], x = s.slots[j];
+    if(x.tandem) delete x.tandem;
+    else if(x.pos === 'STAGE2'){ if(x.locked) removeKunci(svcUid(s), x.pos, x.who); s.slots.splice(j, 1); }
+    else return;
+  }
+  save(); renderJadwal(); renderKunci();
+}
 $('#jadwalOut').addEventListener('click', e => {
+  const pm = e.target.dataset.pm; if(pm){ stagePlusMinus(+pm.slice(1), pm[0] === '+'); return; }
   const t = e.target.dataset.lk; if(!t) return;
   const [i,j] = t.split('.').map(Number), s = S.result[S.month][i], sl = s.slots[j];
   if(sl.locked){ removeKunci(svcUid(s), sl.pos, sl.who); delete sl.locked; }
@@ -756,7 +778,7 @@ function renderJadwal(){
       const dateCls = idx.some(j => svcs[j].kind === 'sp') ? 'sp' : (s.dow === 6 ? 'sat' : 'sun');
       html += `<tr class="${cls}">${wilCell}${k===0?`<td class="tgl ${dateCls}" rowspan="${idx.length}">${d}<br><small>${HARI[s.dow]}</small></td>`:''}
         <td class="ib ${s.id}">${esc(s.name)}</td><td class="p">${cell('FOH')}</td>
-        <td class="p">${cell('STAGE')}${sl('STAGE2').length?'<span class="sel2">'+cell('STAGE2')+'</span>':''}</td>
+        <td class="p st">${cell('STAGE')}${sl('STAGE2').map(([x,j]) => '<span class="sel2">' + cellSelect(i, j, x.who, x.opt, isFlag(s,x), x.locked) + tandemSel(x, j) + '</span>').join('')}<span class="pm"><button data-pm="+${i}" title="Tambah baris Stage (maks ${STAGE_MAX})" ${stageRows(s)>=STAGE_MAX?'disabled':''}>+</button><button data-pm="-${i}" title="Kurangi baris Stage (min 1)" ${stageRows(s)<=1?'disabled':''}>−</button></span></td>
         <td class="p">${s.slots.some(x=>x.pos==='BC') ? cell('BC') : ''}</td></tr>`;
     });
     html += '</tbody>';
@@ -766,7 +788,7 @@ function renderJadwal(){
   $('#cekOut').innerHTML = `<h2>Pemeriksaan aturan</h2><ul class="cek">${
     !issues.length ? '<li class="ok">✓ Semua aturan terpenuhi.</li>' : ''}${
     bad.map(x=>`<li class="bad">❌ ${esc(x[1])}</li>`).join('')}${warn.map(x=>`<li class="warn">⚠️ ${esc(x[1])}</li>`).join('')}</ul>
-    <p class="hint">Merah = melanggar aturan keras / slot kosong. Oranye = aturan lunak. Nama bisa diganti langsung lewat kotak pilihan di tabel. Trainee yang tandem tampil seperti nama lain, tepat di bawah pasangan Stage-nya. 🔒 = terkunci (tidak berubah saat Susun ulang), klik 🔓 untuk mengunci.</p>`;
+    <p class="hint">Merah = melanggar aturan keras / slot kosong. Oranye = aturan lunak. Nama bisa diganti langsung lewat kotak pilihan di tabel. Trainee yang tandem tampil seperti nama lain, tepat di bawah pasangan Stage-nya. Tombol + / − di kolom Stage menambah atau mengurangi baris Stage (maks 3 orang, min 1); baris baru diisi manual. 🔒 = terkunci (tidak berubah saat Susun ulang), klik 🔓 untuk mengunci.</p>`;
   const A = availability();
   const trLine = training().length ? `<div class="beban-tr"><b>Training (tandem):</b> ${training().map(t => `${esc(t.nama)} ${tandemCount[t.nama]||0}x di Stage${t.semua ? '' : ' dengan ' + t.mentor.map(esc).join('/')}`).join(' · ')}</div>` : '';
   $('#bebanOut').innerHTML = `<h2>Beban tugas (hari)</h2>${trLine}<div class="beban">${S.roster.filter(r=>A[r.name].aktif && !TRS.has(r.name))

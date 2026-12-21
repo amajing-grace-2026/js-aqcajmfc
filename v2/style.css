@@ -114,3 +114,8 @@ td.p select.locked{font-weight:700;color:#0b4f63}
 @media print{ td.p .lk{display:none} }
 .cfg .rot{border-top:1px dashed #d5dce1;padding:8px 0}
 .cfg .rot:first-child{border-top:0}
+td.p.st{position:relative;padding-right:30px}
+td.p .pm{position:absolute;right:3px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px}
+td.p .pm button{width:22px;height:20px;padding:0;line-height:1;font-size:.9em;border:1px solid #9aa7b0;border-radius:4px;background:#fff;cursor:pointer}
+td.p .pm button:disabled{opacity:.3;cursor:default}
+@media print{ td.p .pm{display:none} td.p.st{padding-right:4px} }
