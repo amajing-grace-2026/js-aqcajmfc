@@ -417,9 +417,10 @@ function renderIzin(){
       <td><input type="text" data-f="off" value="${esc(z.off)}" placeholder="—"></td>
       <td><label><input type="checkbox" data-f="pagi" ${z.pagi?'checked':''}> hindari pagi</label></td>
       <td><select data-f="only"><option value="">semua ibadah</option><option value="SS12" ${z.only==='SS12'?'selected':''}>hanya SS 1-2</option><option value="SS34" ${z.only==='SS34'?'selected':''}>hanya SS 3-4</option><option value="AOG" ${z.only==='AOG'?'selected':''}>AOG saja</option><option value="VOL" ${z.only==='VOL'?'selected':''}>Voltage saja</option></select></td>
+      <td><button class="edit-btn" data-edit="${esc(r.name)}">Edit</button></td>
       <td><label><input type="checkbox" data-f="aktif" ${z.aktif?'checked':''}> aktif</label></td></tr>`;
   }).join('');
-  $('#izinTable').innerHTML = `<tr><th>Nama</th><th>Tidak bisa tgl (${BULAN[m-1]} ${y})</th><th></th><th>Batasan</th><th></th></tr>` + rows;
+  $('#izinTable').innerHTML = `<tr><th>Nama</th><th>Tidak bisa tgl (${BULAN[m-1]} ${y})</th><th></th><th>Batasan</th><th></th><th></th></tr>` + rows;
 }
 $('#izinTable').addEventListener('change', e => {
   const tr = e.target.closest('tr'); if(!tr) return;
@@ -755,35 +756,65 @@ $('#btnParse').onclick = () => {
 };
 $('#btnClearIzin').onclick = () => { if(confirm('Hapus semua izin bulan ini?')){ delete S.izin[S.month]; save(); renderIzin(); } };
 $('#bulan').onchange = e => { if(e.target.value){ S.month = e.target.value; save(); refresh(); } };
-/* Tambah orang baru (tab Izin) */
-const OR_POS = ['FOH', 'STAGE', 'BC'], OR_IB = [...SVC_LIST, 'SP'];
-function orangReset(){
-  $('#orNama').value = ''; $('#orWil').value = 'B'; $('#orMax').value = '3'; $('#orLvl').value = '2';
-  $('#orPos').innerHTML = OR_POS.map(p => `<label><input type="checkbox" class="orP" value="${p}"> ${p}</label>`).join(' ');
-  $('#orIb').innerHTML = OR_IB.map(id => `<label><input type="checkbox" class="orI" value="${id}"> ${id === 'SP' ? 'ACARA KHUSUS' : SVC[id].name}</label>`).join(' ');
+/* Tambah / ubah orang (tab Izin) */
+const OR_POS = ['FOH', 'STAGE', 'STAGE2', 'BC'], OR_IB = [...SVC_LIST, 'SP'];
+const OR_LVL = [['', '—'], ['1', 'Cadangan'], ['2', 'Biasa'], ['3', 'Utama']];
+let orEdit = null; // nama orang yang sedang diubah (null = tambah baru)
+const orAvail = id => id === 'SP' ? OR_POS : SVC[id].pos.map(p => p.replace('?', ''));
+function orangForm(r){
+  orEdit = r ? r.name : null; $('#parseMsg').textContent = '';
+  $('#orTitle').textContent = r ? `Ubah data ${r.name}` : 'Tambah orang baru';
+  $('#btnOrangAdd').textContent = r ? 'Simpan perubahan' : 'Simpan orang';
+  $('#orNama').value = r ? r.name : ''; $('#orWil').value = r ? r.wil : 'B'; $('#orMax').value = String(r ? r.max : 3);
+  if(r && ![...$('#orMax').options].some(o => o.value === String(r.max))) $('#orMax').insertAdjacentHTML('beforeend', `<option>${r.max}</option>`), $('#orMax').value = String(r.max);
+  const sl = r ? r.slots : {};
+  $('#orGrid').innerHTML = `<tr><th>Ibadah</th>${OR_POS.map(p => `<th>${p === 'STAGE2' ? 'STAGE 2' : p}</th>`).join('')}</tr>` + OR_IB.map(id => `<tr><td>${id === 'SP' ? 'ACARA KHUSUS' : SVC[id].name}</td>${OR_POS.map(p => {
+    if(!orAvail(id).includes(p)) return '<td class="na">·</td>';
+    const v = sl[id + '_' + p] ? String(sl[id + '_' + p]) : '', opts = OR_LVL.slice();
+    if(v && !opts.some(o => o[0] === v)) opts.push([v, 'Utama ★']);
+    return `<td><select class="orS" data-k="${id}_${p}">${opts.map(o => `<option value="${o[0]}" ${o[0]===v?'selected':''}>${o[1]}</option>`).join('')}</select></td>`;
+  }).join('')}</tr>`).join('');
+  const f = $('#orangForm'); f.hidden = false; f.scrollIntoView({behavior:'smooth', block:'center'}); $('#orNama').focus({preventScroll:true});
 }
-$('#btnOrangToggle').onclick = () => { const f = $('#orangForm'); f.hidden = !f.hidden; if(!f.hidden){ orangReset(); f.scrollIntoView({behavior:'smooth', block:'center'}); $('#orNama').focus({preventScroll:true}); } };
-$('#btnOrangBatal').onclick = () => { $('#orangForm').hidden = true; };
+// ganti nama di seluruh data (izin, jadwal, kunci, rotasi, training, aturan, ...)
+function renameAll(o, a, b){
+  if(Array.isArray(o)){ o.forEach((v, i) => { if(v === a) o[i] = b; else if(v && typeof v === 'object') renameAll(v, a, b); }); return; }
+  for(const k of Object.keys(o)){
+    let v = o[k];
+    if(v === a) v = b; else if(v && typeof v === 'object') renameAll(v, a, b);
+    if(k === a){ delete o[k]; o[b] = v; } else o[k] = v;
+  }
+}
+$('#btnOrangToggle').onclick = () => { if(!$('#orangForm').hidden && !orEdit) $('#orangForm').hidden = true; else orangForm(null); };
+$('#btnOrangBatal').onclick = () => { $('#orangForm').hidden = true; orEdit = null; };
+$('#izinTable').addEventListener('click', e => {
+  const b = e.target.closest('[data-edit]'); if(!b) return;
+  const r = S.roster.find(x => x.name === b.dataset.edit); if(r) orangForm(r);
+});
 $('#btnOrangAdd').onclick = () => {
   const nama = $('#orNama').value.trim().replace(/\s+/g, ' ');
-  const pos = [...document.querySelectorAll('.orP:checked')].map(x => x.value), ib = [...document.querySelectorAll('.orI:checked')].map(x => x.value);
-  if(!nama){ msg('#parseMsg', false, 'Isi nama orang baru.'); return; }
-  const low = nama.toLowerCase();
-  if(S.roster.some(r => r.name.toLowerCase() === low || (r.aliases || []).some(a => a.toLowerCase() === low))){ msg('#parseMsg', false, `${nama} sudah ada di daftar.`); return; }
-  if(!pos.length || !ib.length){ msg('#parseMsg', false, 'Pilih minimal satu posisi dan satu ibadah.'); return; }
-  const w = +$('#orLvl').value, wil = $('#orWil').value, slots = {};
-  for(const id of ib){
-    const avail = id === 'SP' ? ['FOH', 'STAGE', 'STAGE2', 'BC'] : SVC[id].pos.map(p => p.replace('?', ''));
-    for(const p of pos){
-      if(avail.includes(p)) slots[id + '_' + p] = w;
-      if(p === 'STAGE' && avail.includes('STAGE2')) slots[id + '_STAGE2'] = w;
+  if(!nama){ msg('#parseMsg', false, 'Isi nama orangnya.'); return; }
+  const low = nama.toLowerCase(), self = orEdit ? S.roster.find(x => x.name === orEdit) : null;
+  if(S.roster.some(r => r !== self && (r.name.toLowerCase() === low || (r.aliases || []).some(a => a.toLowerCase() === low)))){ msg('#parseMsg', false, `${nama} sudah ada di daftar.`); return; }
+  const slots = {};
+  document.querySelectorAll('.orS').forEach(s => { if(s.value) slots[s.dataset.k] = +s.value; });
+  if(!self) ['SS12', 'U3', 'SP'].forEach(id => { if(slots[id + '_STAGE'] && !slots[id + '_STAGE2']) slots[id + '_STAGE2'] = slots[id + '_STAGE']; }); // orang baru: Stage ikut mengisi Stage ke-2
+  if(!Object.keys(slots).length){ msg('#parseMsg', false, 'Pilih minimal satu tugas (ibadah + posisi).'); return; }
+  const wil = $('#orWil').value, max = +$('#orMax').value;
+  if(self){
+    const lama = self.name;
+    // simpan posisi lain yang tidak ada di tabel (bila ada), lalu ganti dengan isian tabel
+    Object.keys(self.slots).forEach(k => { if(!document.querySelector(`.orS[data-k="${k}"]`)) slots[k] = self.slots[k]; });
+    self.slots = slots; self.wil = wil; self.max = max;
+    if(nama !== lama){
+      if(!S.cfg) S.cfg = structuredClone(cfg()); // aturan bawaan ikut disimpan agar nama di rotasi ikut berganti
+      renameAll(S, lama, nama);
+      self.aliases = [...new Set([...(self.aliases || []), lama])]; // nama lama tetap dikenali saat menempel daftar izin
     }
-  }
-  if(!Object.keys(slots).length){ msg('#parseMsg', false, 'Posisi yang dipilih tidak ada di ibadah itu (mis. Utara tidak punya BC).'); return; }
-  S.roster.push({name: nama, wil, max: +$('#orMax').value, slots});
-  save(); $('#orangForm').hidden = true; refresh();
-  msg('#parseMsg', true, `${nama} ditambahkan (${wil === 'B' ? 'Barat' : wil === 'U' ? 'Utara' : 'Barat + Utara'}). Isi tanggal izinnya di tabel bawah bila ada, lalu tekan "Susun ulang" di tab Jadwal.`);
-  const tr = [...document.querySelectorAll('#izinTable tr')].find(t => t.cells[0] && t.cells[0].textContent.trim().startsWith(nama));
+  } else S.roster.push({name: nama, wil, max, slots});
+  save(); $('#orangForm').hidden = true; const wasEdit = !!self; orEdit = null; refresh();
+  msg('#parseMsg', true, wasEdit ? `Data ${nama} diubah. Tekan "Susun ulang" di tab Jadwal agar jadwal ikut berubah.` : `${nama} ditambahkan (${wil === 'B' ? 'Barat' : wil === 'U' ? 'Utara' : 'Barat + Utara'}). Isi tanggal izinnya di tabel bawah bila ada, lalu tekan "Susun ulang" di tab Jadwal.`);
+  const tr = [...document.querySelectorAll('#izinTable tr')].find(t => t.dataset.n === nama);
   if(tr){ tr.classList.add('baru'); tr.scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(() => tr.classList.remove('baru'), 4000); }
 };
 

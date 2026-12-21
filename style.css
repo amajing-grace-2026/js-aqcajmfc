@@ -108,3 +108,9 @@ td.p .pm button:disabled{opacity:.3;cursor:default}
 .orang-form .sub{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #izinTable tr.baru td{background:#fff3b0!important;transition:background .5s}
 .v2link{font-size:.85rem;color:var(--pri);margin-left:12px}
+.or-grid{border-collapse:collapse;margin-top:6px;font-size:.88rem}
+.or-grid th,.or-grid td{border:1px solid #e3e7ea;padding:3px 6px;text-align:center}
+.or-grid td:first-child{text-align:left;font-weight:600;white-space:nowrap}
+.or-grid td.na{color:#bbb}
+.or-grid select{font-size:.85rem;padding:2px}
+.edit-btn{padding:4px 10px;font-size:.85rem}
