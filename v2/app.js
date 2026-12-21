@@ -745,8 +745,8 @@ function renderJadwal(){
     idx.forEach((i, k) => {
       const s = svcs[i], cls = s.kind === 'sat' ? 'sat' : s.kind === 'sun' ? 'sun' : s.kind === 'utr' ? 'utr' : 'sp';
       const sl = p => s.slots.map((x,j)=>[x,j]).filter(([x]) => x.pos === p);
-      const tandemSel = (x, j) => !x.tandem ? '' : `<span class="tandem">+ <select data-t="${i}.${j}"><option value="">(hapus tandem)</option>${
-        [...new Set([...training().map(t => t.nama), x.tandem])].map(n => `<option ${n===x.tandem?'selected':''}>${esc(n)}</option>`).join('')}</select></span>`;
+      const tandemSel = (x, j) => !x.tandem ? '' : `<span class="tandem"><select data-t="${i}.${j}"><option value="">(hapus tandem)</option>${
+        [...new Set([...training().map(t => t.nama), x.tandem])].map(n => `<option ${n===x.tandem?'selected':''}>${esc(n)}</option>`).join('')}</select><span class="lk" style="visibility:hidden">🔓</span></span>`;
       const cell = p => sl(p).map(([x,j]) => cellSelect(i, j, x.who, x.opt, isFlag(s,x), x.locked) + tandemSel(x, j)).join('');
       let wilCell = '';
       if(k === 0 || svcs[idx[k-1]].wil !== s.wil){
@@ -766,7 +766,7 @@ function renderJadwal(){
   $('#cekOut').innerHTML = `<h2>Pemeriksaan aturan</h2><ul class="cek">${
     !issues.length ? '<li class="ok">✓ Semua aturan terpenuhi.</li>' : ''}${
     bad.map(x=>`<li class="bad">❌ ${esc(x[1])}</li>`).join('')}${warn.map(x=>`<li class="warn">⚠️ ${esc(x[1])}</li>`).join('')}</ul>
-    <p class="hint">Merah = melanggar aturan keras / slot kosong. Oranye = aturan lunak. Nama bisa diganti langsung lewat kotak pilihan di tabel. Nama <i style="color:#7a4b00">+ miring cokelat</i> = trainee yang tandem dengan pelayan di atasnya. 🔒 = terkunci (tidak berubah saat Susun ulang), klik 🔓 untuk mengunci.</p>`;
+    <p class="hint">Merah = melanggar aturan keras / slot kosong. Oranye = aturan lunak. Nama bisa diganti langsung lewat kotak pilihan di tabel. Trainee yang tandem tampil seperti nama lain, tepat di bawah pasangan Stage-nya. 🔒 = terkunci (tidak berubah saat Susun ulang), klik 🔓 untuk mengunci.</p>`;
   const A = availability();
   const trLine = training().length ? `<div class="beban-tr"><b>Training (tandem):</b> ${training().map(t => `${esc(t.nama)} ${tandemCount[t.nama]||0}x di Stage${t.semua ? '' : ' dengan ' + t.mentor.map(esc).join('/')}`).join(' · ')}</div>` : '';
   $('#bebanOut').innerHTML = `<h2>Beban tugas (hari)</h2>${trLine}<div class="beban">${S.roster.filter(r=>A[r.name].aktif && !TRS.has(r.name))
@@ -795,7 +795,7 @@ function runGenerate(){
 }
 
 /* ===== Ekspor ===== */
-const posTxt = (s, p) => s.slots.filter(x => x.pos === p || (p==='STAGE' && x.pos==='STAGE2')).map(x => (x.who || (x.opt ? '' : 'KOSONG')) + (x.tandem ? ` (+${x.tandem} training)` : '')).filter(Boolean).join(' & ');
+const posTxt = (s, p) => s.slots.filter(x => x.pos === p || (p==='STAGE' && x.pos==='STAGE2')).map(x => (x.who || (x.opt ? '' : 'KOSONG')) + (x.tandem ? ` & ${x.tandem}` : '')).filter(Boolean).join(' & ');
 $('#btnWA').onclick = async () => {
   const svcs = S.result[S.month]; if(!svcs) return; const [y,m] = ym();
   let t = `*JADWAL SOUND ${BULAN[m-1].toUpperCase()} ${y}*\n`, last = 0;
