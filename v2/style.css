@@ -112,3 +112,5 @@ td.p .lk.on{opacity:1}
 td.p select.locked{font-weight:700;color:#0b4f63}
 .cek .lock{color:#0b4f63}
 @media print{ td.p .lk{display:none} }
+.cfg .rot{border-top:1px dashed #d5dce1;padding:8px 0}
+.cfg .rot:first-child{border-top:0}

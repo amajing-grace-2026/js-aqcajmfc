@@ -131,8 +131,8 @@ const traineeSet = () => new Set(training().map(t => t.nama));
 const DEFAULT_CFG = {
   rataAktif: true,     // pemerataan beban
   rataLonggar: 0,      // 0 = ketat (mis. 2–3 hari), 1 = longgar (mis. 1–4 hari)
-  rotasiAktif: true,   // rotasi FOH SS 3-4
-  rotasiA: 'Johan', rotasiB: 'Sindra', rotasiMulai: '2027-01-03',
+  // daftar rotasi: dua orang bergantian tiap minggu di satu ibadah & posisi (bisa lebih dari satu)
+  rotasi: [{aktif:true, ib:'SS34', pos:'FOH', a:'Johan', b:'Sindra', mulai:'2027-01-03'}],
   maxSlotHari: 2,      // batas slot per orang per hari
   larangLintas: true,  // tidak boleh Barat & Utara di hari yang sama
   rangkapBerurutan: true, // rangkap hanya di ibadah berurutan (wilayah sama)
@@ -140,7 +140,13 @@ const DEFAULT_CFG = {
   trainee: true,       // isi slot Stage ke-2 (trainee)
   pagi: ['SS12', 'U12'],  // ibadah yang dianggap pagi
 };
-const cfg = () => Object.assign({}, DEFAULT_CFG, S.cfg || {});
+const cfg = () => {
+  const C = Object.assign({}, DEFAULT_CFG, S.cfg || {});
+  // data lama (satu rotasi FOH SS 3-4) diubah ke bentuk daftar
+  if(S.cfg && !Array.isArray(S.cfg.rotasi) && 'rotasiA' in S.cfg)
+    C.rotasi = [{aktif: S.cfg.rotasiAktif !== false, ib:'SS34', pos:'FOH', a:S.cfg.rotasiA, b:S.cfg.rotasiB, mulai:S.cfg.rotasiMulai || '2027-01-03'}];
+  return C;
+};
 const IBADAH_LABEL = {'*':'semua ibadah', VOL:'VOLTAGE', AOG:'ARMY OF GOD', SS12:'SS 1-2', SS34:'SS 3-4', U12:'UMUM 1-2', U3:'AOG-UMUM 3', SP:'acara khusus'};
 const ruleSvc = (ru, svc) => ru.ibadah === '*' || (ru.ibadah === 'SP' ? svc.kind === 'sp' : (svc.id === ru.ibadah || svc.key === ru.ibadah || svc.alt === ru.ibadah));
 const rulePos = (ru, slot) => ru.posisi === '*' || cat(slot.pos) === ru.posisi;
@@ -287,18 +293,19 @@ function weightOf(r, svc, slot, ctx){
   const key = svc.key + '_' + slot.pos;
   let w = r.slots[key] || 0;
   if(svc.alt) w = Math.max(w, r.slots[svc.alt + '_' + slot.pos] || 0); // acara pengganti mewarisi tim ibadah aslinya
-  const C = cfg();
-  if(C.rotasiAktif && key === 'SS34_FOH' && (r.name === C.rotasiA || r.name === C.rotasiB)){
-    w = (r.name === ctx.ss34pref[svc.date]) ? 6 : 1;
+  for(const ro of ctx.rot){
+    if(ro.ib === svc.id && ro.pos === cat(slot.pos) && (r.name === ro.a || r.name === ro.b))
+      w = (r.name === rotName(ro, svc.date)) ? 6 : 1;
   }
   if(ruleHits('tetap', r.name, svc, slot)) w = Math.max(w, 10);
   return w;
 }
-// Rotasi FOH SS 3-4 otomatis & bersambung antar bulan: Minggu mulai = orang A, lalu selang-seling tiap Minggu
-function ss34Name(y, m, d){
-  const C = cfg(), [sy, sm, sd] = (C.rotasiMulai || '2027-01-03').split('-').map(Number);
-  const weeks = Math.round((Date.UTC(y, m-1, d) - Date.UTC(sy, sm-1, sd)) / (7*864e5));
-  return ((weeks % 2) + 2) % 2 === 0 ? C.rotasiA : C.rotasiB;
+// Rotasi otomatis & bersambung antar bulan: minggu tanggal mulai = orang A, lalu selang-seling tiap minggu
+const rotAktif = () => (cfg().rotasi || []).filter(ro => ro.aktif && ro.a && ro.b && ro.a !== ro.b);
+function rotName(ro, d){
+  const [y, m] = ym(), [sy, sm, sd] = (ro.mulai || '2027-01-03').split('-').map(Number);
+  const weeks = Math.floor((Date.UTC(y, m-1, d) - Date.UTC(sy, sm-1, sd)) / (7*864e5));
+  return ((weeks % 2) + 2) % 2 === 0 ? ro.a : ro.b;
 }
 // Target pemerataan: perkiraan rata-rata hari tugas per orang aktif, plus batas atas & bawah
 function loadTarget(svcs, A){
@@ -312,9 +319,7 @@ function loadTarget(svcs, A){
 }
 function generate(iters = 2500){
   const svcs = buildServices(), A = availability(), [y,m] = ym();
-  const ss34pref = {};
-  svcs.filter(s => s.id === 'SS34').forEach(s => { ss34pref[s.date] = ss34Name(y, m, s.date); });
-  const ctx = {ss34pref};
+  const ctx = {rot: rotAktif()};
   applyKunci(svcs); // slot terkunci sudah terisi dan tidak diubah mesin
   // kandidat per slot
   const flat = [], TRN = traineeSet();
@@ -878,9 +883,10 @@ function renderCfg(){
   <div class="item"><label>${chk('cRata', C.rataAktif)} Pemerataan beban tugas</label>
     <div class="desc">Setiap orang aktif ditarget mendapat jumlah hari tugas yang hampir sama (di sekitar rata-rata bulan itu). Lebih diutamakan daripada pemegang posisi tetap.</div>
     <div class="sub">Rentang target: <select id="cLonggar"><option value="0" ${+C.rataLonggar===0?'selected':''}>Ketat (mis. 2–3 hari)</option><option value="1" ${+C.rataLonggar===1?'selected':''}>Longgar (mis. 1–4 hari)</option></select></div></div>
-  <div class="item"><label>${chk('cRotasi', C.rotasiAktif)} Rotasi FOH SUNDAY SERVICE 3-4</label>
-    <div class="desc">Dua orang bergantian tiap Minggu, bersambung antar bulan.</div>
-    <div class="sub">${sel('cRotA', C.rotasiA)} ↔ ${sel('cRotB', C.rotasiB)} · <span>orang pertama bertugas pada Minggu</span><input type="date" id="cRotMulai" value="${esc(C.rotasiMulai)}"></div></div>
+  <div class="item"><label>Rotasi bergantian</label>
+    <div class="desc">Dua orang bergantian tiap minggu di ibadah & posisi yang dipilih, bersambung antar bulan. Tanggal = hari orang pertama bertugas. Bisa lebih dari satu rotasi.</div>
+    <div id="rotList"></div>
+    <div class="sub"><button type="button" id="btnRotAdd">+ Tambah rotasi</button></div></div>
   <div class="item"><label>Ibadah pagi</label>
     <div class="desc">Orang dengan tanda "hindari pagi" dijauhkan dari ibadah ini (kecuali terpaksa).</div>
     <div class="sub">${SVC_LIST.map(id => `<label><input type="checkbox" class="cPagi" value="${id}" ${C.pagi.includes(id)?'checked':''}> ${SVC[id].name}</label>`).join('')}</div></div>
@@ -891,13 +897,45 @@ function renderCfg(){
   <div class="item"><label>${chk('cLintas', C.larangLintas)} Tidak boleh Barat & Utara di hari yang sama</label></div>
   <div class="item"><label>${chk('cTrainee', C.trainee)} Isi slot Stage ke-2 (trainee)</label>
     <div class="desc">Trainee (Jonson, Miko, Tito, Marvel, dll.) dipasangkan dengan senior di SS 1-2 dan AOG-UMUM 3 bila jatahnya masih ada.</div></div>`;
+  renderRot((C.rotasi || []).map(ro => ({...ro})));
+  $('#btnRotAdd').onclick = () => {
+    const l = readRot(), [y, m] = ym();
+    l.push({aktif:true, ib:'SS34', pos:'FOH', a:S.roster[0].name, b:S.roster[1].name, mulai:`${y}-${String(m).padStart(2,'0')}-01`});
+    renderRot(l);
+  };
+}
+/* Daftar rotasi (draf di layar sampai "Simpan aturan dasar") */
+const ROT_POS = ['FOH', 'STAGE', 'BC'];
+function renderRot(list){
+  const names = S.roster.map(r => r.name);
+  const sel = (cls, v, opts) => `<select class="${cls}">${opts.map(o => `<option value="${esc(o[0])}" ${o[0]===v?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`;
+  const nm = names.map(n => [n, n]), ib = SVC_LIST.map(id => [id, SVC[id].name]), ps = ROT_POS.map(p => [p, p]);
+  $('#rotList').innerHTML = list.length ? list.map((ro, i) => `<div class="sub rot" data-i="${i}">
+    <label><input type="checkbox" class="rAktif" ${ro.aktif?'checked':''}> aktif</label>
+    ${sel('rIb', ro.ib, ib)} ${sel('rPos', ro.pos, ps)} ·
+    ${sel('rA', ro.a, nm)} ↔ ${sel('rB', ro.b, nm)} · <span>mulai</span><input type="date" class="rMulai" value="${esc(ro.mulai || '')}">
+    <button type="button" class="rDel">Hapus</button></div>`).join('') : '<div class="desc">Belum ada rotasi.</div>';
+  $('#rotList').querySelectorAll('.rDel').forEach(b => b.onclick = () => {
+    const l = readRot(); l.splice(+b.closest('.rot').dataset.i, 1); renderRot(l);
+  });
+}
+function readRot(){
+  return [...document.querySelectorAll('#rotList .rot')].map(d => ({
+    aktif: d.querySelector('.rAktif').checked, ib: d.querySelector('.rIb').value, pos: d.querySelector('.rPos').value,
+    a: d.querySelector('.rA').value, b: d.querySelector('.rB').value, mulai: d.querySelector('.rMulai').value,
+  }));
 }
 $('#btnCfgSave').onclick = () => {
-  const a = $('#cRotA').value, b = $('#cRotB').value;
-  if($('#cRotasi').checked && a === b){ msg('#cfgMsg', false, 'Rotasi harus dua orang yang berbeda.'); return; }
+  const rot = readRot(), seen = new Set();
+  for(const ro of rot){
+    const lbl = `Rotasi ${SVC[ro.ib].name} ${ro.pos}`;
+    if(ro.a === ro.b){ msg('#cfgMsg', false, `${lbl}: pilih dua orang yang berbeda.`); return; }
+    if(!ro.mulai){ msg('#cfgMsg', false, `${lbl}: isi tanggal mulai.`); return; }
+    if(ro.aktif){ const k = ro.ib + ro.pos; if(seen.has(k)){ msg('#cfgMsg', false, `${lbl} ada dua kali. Hapus salah satu.`); return; } seen.add(k); }
+  }
   S.cfg = {
     rataAktif: $('#cRata').checked, rataLonggar: +$('#cLonggar').value,
-    rotasiAktif: $('#cRotasi').checked, rotasiA: a, rotasiB: b, rotasiMulai: $('#cRotMulai').value || DEFAULT_CFG.rotasiMulai,
+    rotasi: rot,
     pagi: [...document.querySelectorAll('.cPagi:checked')].map(x => x.value),
     maxSlotHari: +$('#cMaxSlot').value,
     larangLintas: $('#cLintas').checked, trainee: $('#cTrainee').checked,
