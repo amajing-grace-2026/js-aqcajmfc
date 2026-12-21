@@ -6,4 +6,11 @@ Aplikasi web (bisa di-install di HP) untuk menyusun jadwal pelayan sound bulanan
 2. **Acara khusus** — tambahkan acara (Tahun Baru, Natal, Senior, dll.) bila ada.
 3. **Jadwal** — jadwal tersusun otomatis mengikuti aturan di [ATURAN.md](ATURAN.md); nama bisa diganti manual, lalu salin teks WA / CSV / cetak PDF.
 
+## Versi 2.0 (folder `v2/`)
+Versi 1 tetap di alamat utama dan tidak diubah (backup: tag `v1.0`). Versi 2.0 ada di `/v2/` dengan tambahan:
+- **Berturut-turut** — atur siapa saja yang boleh merangkap tugas di hari yang sama (mis. Victor BC VOLTAGE + BC ARMY OF GOD).
+- **Simpan / buka file progres** — simpan pekerjaan ke file `.json` kapan saja (sebelum atau sesudah jadwal disusun), lalu buka lagi nanti.
+- **Kunci** — tetapkan orang tertentu di tanggal, ibadah dan posisi tertentu; tidak berubah saat disusun ulang.
+- **Event tambahan** di hari apa saja (Senin–Minggu) dengan jumlah FOH / Stage / BC yang bisa diatur.
+
 Semua data tersimpan di perangkat masing-masing (localStorage), tidak dikirim ke server mana pun.

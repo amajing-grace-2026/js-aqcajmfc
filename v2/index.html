@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Penyusun Jadwal Sound 2.0</title>
+<meta name="theme-color" content="#2f7f96">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="no-print">
+  <h1>🎚️ Penyusun Jadwal Sound <span class="ver">2.0</span></h1>
+  <nav>
+    <button data-tab="izin" class="active">1. Izin</button>
+    <button data-tab="acara">2. Acara &amp; event</button>
+    <button data-tab="kunci">3. Kunci</button>
+    <button data-tab="jadwal">4. Jadwal</button>
+    <button data-tab="berturut">Berturut-turut</button>
+    <button data-tab="tim">Tim</button>
+    <button data-tab="training">Training</button>
+    <button data-tab="aturan">Aturan</button>
+  </nav>
+</header>
+
+<main>
+  <section class="card no-print">
+    <label>Bulan
+      <input type="month" id="bulan">
+    </label>
+    <div class="savebar">
+      <button id="btnSaveFile" class="primary">💾 Simpan progres (file)</button>
+      <button id="btnLoadFile">📂 Buka file progres</button>
+      <input type="file" id="fileLoad" accept=".json,application/json" hidden>
+      <a href="../" class="v1link">← buka versi 1</a>
+    </div>
+    <div id="saveMsg" class="msg"></div>
+  </section>
+
+  <!-- TAB IZIN -->
+  <section id="tab-izin" class="tab card no-print">
+    <h2>Tempel daftar "tidak bisa" dari grup</h2>
+    <textarea id="paste" rows="8" placeholder="Contoh:
+1. Johanes tgl 6 dan 27 Des, dan 3 Jan
+2. Brian, tgl 20,26,27 Des. , 2,3 Jan
+4. Yola (hanya bisa Umum 34)
+6. Victor tgl 26,27 (tolong di hindarkan jadwal pagi)"></textarea>
+    <div class="row">
+      <button id="btnParse" class="primary">Baca daftar</button>
+      <button id="btnClearIzin">Kosongkan izin</button>
+    </div>
+    <div id="parseMsg" class="msg"></div>
+    <h3>Periksa / ubah per orang</h3>
+    <p class="hint">Tanggal dipisah koma (boleh rentang 7-8). Tanggal hanya untuk bulan yang dipilih.</p>
+    <div class="tablewrap"><table id="izinTable" class="izin"></table></div>
+    <button class="primary big" data-goto="jadwal" id="btnGen1">Susun jadwal →</button>
+  </section>
+
+  <!-- TAB ACARA -->
+  <section id="tab-acara" class="tab card no-print" hidden>
+    <h2>Acara khusus &amp; event tambahan bulan ini</h2>
+    <p class="hint">Bisa di <b>hari apa saja</b> (Senin–Minggu), mis. Ibadah Tahun Baru, Ibadah Senior, CT Family, Bizcon, Natal, KKR. Jumlah orang per posisi bisa diatur. Acara di hari Sabtu bisa menggantikan VOLTAGE / ARMY OF GOD.</p>
+    <div id="acaraList"></div>
+    <h3 id="acFormTitle">Tambah acara / event</h3>
+    <div class="acara-form">
+      <label>Tanggal <input type="date" id="acTgl"></label>
+      <label class="grow">Nama acara <input id="acNama" placeholder="mis. IBADAH TAHUN BARU"></label>
+      <label>Wilayah <select id="acWil"><option value="B">Barat</option><option value="U">Utara</option></select></label>
+      <label>FOH <select id="acFoh"><option>0</option><option selected>1</option><option>2</option></select></label>
+      <label>Stage <select id="acStage"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></label>
+      <label>BC <select id="acBC"><option>0</option><option selected>1</option><option>2</option></select></label>
+      <label class="chk"><input type="checkbox" id="acPagi"> ibadah pagi</label>
+      <label class="chk"><input type="checkbox" id="acUtara"> + pendamping Utara (FOH + Stage)</label>
+      <label>Sabtu: <select id="acGanti"><option value="">Tidak menggantikan</option><option value="VOL">Gantikan VOLTAGE</option><option value="AOG">Gantikan ARMY OF GOD</option></select></label>
+      <button id="btnAcara" class="primary">Tambah</button>
+      <button id="btnAcaraBatal" hidden>Batal</button>
+    </div>
+    <div id="acaraMsg" class="msg"></div>
+  </section>
+
+  <!-- TAB KUNCI -->
+  <section id="tab-kunci" class="tab card no-print" hidden>
+    <h2>Kunci orang di tugas tertentu</h2>
+    <p class="hint">Orang yang dikunci <b>pasti</b> ditempatkan di tanggal, ibadah dan posisi itu setiap kali jadwal disusun ulang. Contoh: Victor · 17 Jan · SUNDAY SERVICE 3-4 · BC.
+      Bisa juga langsung dari tab Jadwal dengan menekan ikon 🔓 di samping nama.</p>
+    <div id="kunciList"></div>
+    <h3>Tambah kunci</h3>
+    <div class="acara-form">
+      <label>Nama <select id="kuNama"></select></label>
+      <label>Tanggal <select id="kuTgl"></select></label>
+      <label class="grow">Ibadah <select id="kuSvc"></select></label>
+      <label>Posisi <select id="kuPos"></select></label>
+      <button id="btnKunci" class="primary">Kunci</button>
+    </div>
+    <div id="kunciMsg" class="msg"></div>
+  </section>
+
+  <!-- TAB BERTURUT-TURUT -->
+  <section id="tab-berturut" class="tab card no-print" hidden>
+    <h2>Siapa boleh tugas berturut-turut (rangkap di hari yang sama)</h2>
+    <p class="hint">Hanya pasangan tugas di daftar ini yang boleh dirangkap satu orang di hari yang sama. Contoh: <b>Victor</b> boleh BC VOLTAGE lalu BC ARMY OF GOD.
+      Centang <b>utamakan</b> bila rangkap itu memang diinginkan (mesin akan berusaha memasangnya); tanpa centang = hanya diizinkan bila perlu.</p>
+    <div id="btList"></div>
+    <h3 id="btFormTitle">Tambah</h3>
+    <div class="acara-form">
+      <label>Nama <select id="btNama"></select></label>
+      <label>Tugas 1 <select id="btIb1"></select></label>
+      <select id="btPos1" class="pos"></select>
+      <span class="tr-label">lalu</span>
+      <label>Tugas 2 <select id="btIb2"></select></label>
+      <select id="btPos2" class="pos"></select>
+      <label class="chk"><input type="checkbox" id="btUtama" checked> utamakan</label>
+      <button id="btnBt" class="primary">Tambah</button>
+      <button id="btnBtBatal" hidden>Batal</button>
+    </div>
+    <div id="btMsg" class="msg"></div>
+    <div class="row"><button id="btnBtDefault">Isi contoh dari pola Okt–Des 2026</button></div>
+  </section>
+
+  <!-- TAB JADWAL -->
+  <section id="tab-jadwal" class="tab" hidden>
+    <div class="card no-print row">
+      <button id="btnGen" class="primary">🔄 Susun ulang (variasi lain)</button>
+      <button id="btnWA">📋 Salin teks WA</button>
+      <button id="btnCSV">⬇️ CSV</button>
+      <button id="btnPrint">🖨️ Cetak / PDF</button>
+    </div>
+    <div id="jadwalOut"></div>
+    <div class="card" id="cekOut"></div>
+    <div class="card" id="bebanOut"></div>
+  </section>
+
+  <!-- TAB TIM -->
+  <section id="tab-tim" class="tab card no-print" hidden>
+    <h2>Data tim & posisi</h2>
+    <p class="hint">Bobot: 3 = posisi utama, 2 = biasa, 1 = cadangan. <b>max</b> = batas hari tugas per bulan. <b>wil</b>: B = Barat, U = Utara, BU = keduanya.
+    Kode slot: VOL_, AOG_, SS12_, SS34_, U12_, U3_, SP_ (acara khusus) + FOH / STAGE / STAGE2 / BC.</p>
+    <textarea id="rosterJson" rows="22" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="btnSaveRoster" class="primary">Simpan</button>
+      <button id="btnResetRoster">Kembalikan bawaan</button>
+    </div>
+    <div id="rosterMsg" class="msg"></div>
+  </section>
+
+  <!-- TAB TRAINING -->
+  <section id="tab-training" class="tab card no-print" hidden>
+    <h2>Trainee (tandem di Stage)</h2>
+    <p class="hint">Isi nama trainee, lalu pilih orang Stage yang menjadi pasangannya. Trainee akan ikut di setiap jadwal Stage orang tersebut bulan ini (paling banyak sekali sehari), dan jadwal di tab <b>3. Jadwal</b> langsung berubah.</p>
+    <div class="tr-form">
+      <input id="trNama" list="trNamaList" placeholder="Nama trainee">
+      <datalist id="trNamaList"></datalist>
+      <span class="tr-label">di tandem dengan</span>
+      <select id="trMentor"></select>
+      <button id="btnTraining" class="primary">Tambah</button>
+      <button id="btnTrainingBatal" hidden>Batal</button>
+    </div>
+    <div id="trainingMsg" class="msg"></div>
+    <h3>Daftar trainee</h3>
+    <div id="trainingList"></div>
+  </section>
+
+  <!-- TAB ATURAN -->
+  <section id="tab-aturan" class="tab no-print" hidden>
+    <div class="card">
+      <h2>Aturan dasar penyusunan jadwal</h2>
+      <p class="hint">Inilah aturan yang dipakai mesin penyusun. Ubah sesuai kebutuhan lalu tekan <b>Simpan aturan dasar</b>, kemudian <b>Susun ulang</b> di tab Jadwal.</p>
+      <div id="cfgForm" class="cfg"></div>
+      <div class="row">
+        <button id="btnCfgSave" class="primary">Simpan aturan dasar</button>
+        <button id="btnCfgReset">Kembalikan bawaan</button>
+      </div>
+      <div id="cfgMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Aturan yang selalu berlaku</h2>
+      <ul class="fixed-rules">
+        <li>Orang yang izin "tidak bisa" pada suatu tanggal tidak pernah dijadwalkan di tanggal itu.</li>
+        <li>Batasan "hanya bisa SS 1-2 / SS 3-4" dari tab Izin selalu dipatuhi.</li>
+        <li>Satu orang tidak bertugas dua kali di ibadah yang sama.</li>
+        <li>Slot wajib yang tidak bisa diisi ditandai <b>KOSONG</b> (merah), bukan diisi asal.</li>
+        <li>Orang di luar posisi biasanya hanya dipakai sebagai darurat, dan ditandai di pemeriksaan.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Aturan tambahan</h2>
+      <p class="hint">Aturan per orang. Berlaku untuk semua bulan.</p>
+      <div id="aturanList"></div>
+      <h3 id="atFormTitle">Tambah aturan baru</h3>
+      <div class="aturan-form">
+        <select id="atJenis">
+          <option value="tetap">Selalu ditempatkan di…</option>
+          <option value="larang">Tidak boleh di…</option>
+          <option value="max">Maksimal hari tugas per bulan</option>
+          <option value="pagi">Selalu hindari ibadah pagi</option>
+          <option value="pisah">Jangan bertugas di hari yang sama dengan…</option>
+        </select>
+        <select id="atNama"></select>
+        <select id="atNama2" data-for="pisah"></select>
+        <select id="atIbadah" data-for="tetap larang">
+          <option value="*">Semua ibadah</option><option value="VOL">VOLTAGE</option><option value="AOG">ARMY OF GOD</option>
+          <option value="SS12">SUNDAY SERVICE 1-2</option><option value="SS34">SUNDAY SERVICE 3-4</option>
+          <option value="U12">UMUM 1-2 (Utara)</option><option value="U3">AOG-UMUM 3 (Utara)</option><option value="SP">Acara khusus</option>
+        </select>
+        <select id="atPosisi" data-for="tetap larang">
+          <option value="*">Semua posisi</option><option>FOH</option><option>STAGE</option><option>BC</option>
+        </select>
+        <input type="number" id="atAngka" data-for="max" min="0" max="10" value="3" placeholder="hari">
+        <button id="btnAturan" class="primary">Tambah aturan</button>
+        <button id="btnAturanBatal" hidden>Batal</button>
+      </div>
+      <div id="aturanMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Pemegang posisi utama (dari data Tim)</h2>
+      <p class="hint">Diambil otomatis dari bobot 3 ke atas di tab Tim. Untuk mengubahnya, edit data di tab Tim.</p>
+      <div id="utamaList" class="tablewrap"></div>
+    </div>
+  </section>
+</main>
+<footer class="no-print">Versi 2.0 · Data tersimpan di perangkat ini (terpisah dari versi 1). Pakai "Simpan progres" untuk cadangan berupa file.</footer>
+<script src="app.js"></script>
+</body>
+</html>
