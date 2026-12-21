@@ -1085,7 +1085,7 @@ function orangReset(){
   $('#orPos').innerHTML = OR_POS.map(p => `<label><input type="checkbox" class="orP" value="${p}"> ${p}</label>`).join(' ');
   $('#orIb').innerHTML = OR_IB.map(id => `<label><input type="checkbox" class="orI" value="${id}"> ${id === 'SP' ? 'ACARA KHUSUS' : SVC[id].name}</label>`).join(' ');
 }
-$('#btnOrangToggle').onclick = () => { const f = $('#orangForm'); f.hidden = !f.hidden; if(!f.hidden){ orangReset(); $('#orNama').focus(); } };
+$('#btnOrangToggle').onclick = () => { const f = $('#orangForm'); f.hidden = !f.hidden; if(!f.hidden){ orangReset(); f.scrollIntoView({behavior:'smooth', block:'center'}); $('#orNama').focus({preventScroll:true}); } };
 $('#btnOrangBatal').onclick = () => { $('#orangForm').hidden = true; };
 $('#btnOrangAdd').onclick = () => {
   const nama = $('#orNama').value.trim().replace(/\s+/g, ' ');
@@ -1106,6 +1106,8 @@ $('#btnOrangAdd').onclick = () => {
   S.roster.push({name: nama, wil, max: +$('#orMax').value, slots});
   save(); $('#orangForm').hidden = true; refresh();
   msg('#parseMsg', true, `${nama} ditambahkan (${wil === 'B' ? 'Barat' : wil === 'U' ? 'Utara' : 'Barat + Utara'}). Isi tanggal izinnya di tabel bawah bila ada, lalu tekan "Susun ulang" di tab Jadwal.`);
+  const tr = [...document.querySelectorAll('#izinTable tr')].find(t => t.cells[0] && t.cells[0].textContent.trim().startsWith(nama));
+  if(tr){ tr.classList.add('baru'); tr.scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(() => tr.classList.remove('baru'), 4000); }
 };
 
 function refresh(){
