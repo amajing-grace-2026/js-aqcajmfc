@@ -1078,6 +1078,36 @@ $('#btnParse').onclick = () => {
 };
 $('#btnClearIzin').onclick = () => { if(confirm('Hapus semua izin bulan ini?')){ delete S.izin[S.month]; save(); renderIzin(); } };
 $('#bulan').onchange = e => { if(e.target.value){ S.month = e.target.value; save(); refresh(); } };
+/* Tambah orang baru (tab Izin) */
+const OR_POS = ['FOH', 'STAGE', 'BC'], OR_IB = [...SVC_LIST, 'SP'];
+function orangReset(){
+  $('#orNama').value = ''; $('#orWil').value = 'B'; $('#orMax').value = '3'; $('#orLvl').value = '2';
+  $('#orPos').innerHTML = OR_POS.map(p => `<label><input type="checkbox" class="orP" value="${p}"> ${p}</label>`).join(' ');
+  $('#orIb').innerHTML = OR_IB.map(id => `<label><input type="checkbox" class="orI" value="${id}"> ${id === 'SP' ? 'ACARA KHUSUS' : SVC[id].name}</label>`).join(' ');
+}
+$('#btnOrangToggle').onclick = () => { const f = $('#orangForm'); f.hidden = !f.hidden; if(!f.hidden){ orangReset(); $('#orNama').focus(); } };
+$('#btnOrangBatal').onclick = () => { $('#orangForm').hidden = true; };
+$('#btnOrangAdd').onclick = () => {
+  const nama = $('#orNama').value.trim().replace(/\s+/g, ' ');
+  const pos = [...document.querySelectorAll('.orP:checked')].map(x => x.value), ib = [...document.querySelectorAll('.orI:checked')].map(x => x.value);
+  if(!nama){ msg('#parseMsg', false, 'Isi nama orang baru.'); return; }
+  const low = nama.toLowerCase();
+  if(S.roster.some(r => r.name.toLowerCase() === low || (r.aliases || []).some(a => a.toLowerCase() === low))){ msg('#parseMsg', false, `${nama} sudah ada di daftar.`); return; }
+  if(!pos.length || !ib.length){ msg('#parseMsg', false, 'Pilih minimal satu posisi dan satu ibadah.'); return; }
+  const w = +$('#orLvl').value, wil = $('#orWil').value, slots = {};
+  for(const id of ib){
+    const avail = id === 'SP' ? ['FOH', 'STAGE', 'STAGE2', 'BC'] : SVC[id].pos.map(p => p.replace('?', ''));
+    for(const p of pos){
+      if(avail.includes(p)) slots[id + '_' + p] = w;
+      if(p === 'STAGE' && avail.includes('STAGE2')) slots[id + '_STAGE2'] = w;
+    }
+  }
+  if(!Object.keys(slots).length){ msg('#parseMsg', false, 'Posisi yang dipilih tidak ada di ibadah itu (mis. Utara tidak punya BC).'); return; }
+  S.roster.push({name: nama, wil, max: +$('#orMax').value, slots});
+  save(); $('#orangForm').hidden = true; refresh();
+  msg('#parseMsg', true, `${nama} ditambahkan (${wil === 'B' ? 'Barat' : wil === 'U' ? 'Utara' : 'Barat + Utara'}). Isi tanggal izinnya di tabel bawah bila ada, lalu tekan "Susun ulang" di tab Jadwal.`);
+};
+
 function refresh(){
   $('#bulan').value = S.month;
   renderIzin(); renderAcara(); renderRoster(); renderAturan(); renderTraining(); renderKunci(); renderBerturut();

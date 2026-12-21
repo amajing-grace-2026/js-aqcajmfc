@@ -50,6 +50,23 @@
     <div class="row">
       <button id="btnParse" class="primary">Baca daftar</button>
       <button id="btnClearIzin">Kosongkan izin</button>
+      <button id="btnOrangToggle">+ Tambah orang</button>
+    </div>
+    <div id="orangForm" class="orang-form" hidden>
+      <h3>Tambah orang baru</h3>
+      <div class="row">
+        <label>Nama <input type="text" id="orNama" placeholder="mis. Kevin"></label>
+        <label>Wilayah <select id="orWil"><option value="B">Barat</option><option value="U">Utara</option><option value="BU">Barat + Utara</option></select></label>
+        <label>Maks hari/bulan <select id="orMax"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+        <label>Tingkat <select id="orLvl"><option value="3">Utama</option><option value="2" selected>Biasa</option><option value="1">Cadangan</option></select></label>
+      </div>
+      <div class="sub"><b>Posisi:</b> <span id="orPos"></span></div>
+      <div class="sub"><b>Ibadah:</b> <span id="orIb"></span></div>
+      <div class="row">
+        <button id="btnOrangAdd" class="primary">Simpan orang</button>
+        <button id="btnOrangBatal">Batal</button>
+      </div>
+      <p class="hint">Detail bobot per posisi bisa diubah nanti di tab <b>Tim</b>.</p>
     </div>
     <div id="parseMsg" class="msg"></div>
     <h3>Periksa / ubah per orang</h3>

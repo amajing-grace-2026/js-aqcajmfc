@@ -119,3 +119,7 @@ td.p .pm{position:absolute;right:3px;top:50%;transform:translateY(-50%);display:
 td.p .pm button{width:22px;height:20px;padding:0;line-height:1;font-size:.9em;border:1px solid #9aa7b0;border-radius:4px;background:#fff;cursor:pointer}
 td.p .pm button:disabled{opacity:.3;cursor:default}
 @media print{ td.p .pm{display:none} td.p.st{padding-right:4px} }
+.orang-form{border:1px solid #e3e7ea;border-radius:10px;padding:10px;margin-top:10px;background:#fafbfc}
+.orang-form h3{margin:0 0 6px}
+.orang-form label{display:inline-flex;gap:6px;align-items:center;margin-right:10px}
+.orang-form .sub{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
