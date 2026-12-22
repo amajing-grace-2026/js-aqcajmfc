@@ -1,4 +1,4 @@
-:root{--pri:#2f7f96;--bar:#fbe9dc;--utr:#bdbdbd;--sat:#e0dccb;--sun:#c6daf0;--utc:#f7bd8a;--sp:#d4c6e3;--bad:#c62828;--warn:#e08a00}
+:root{--line:#333;--pri:#2f7f96;--bar:#fbe9dc;--utr:#bdbdbd;--sat:#e0dccb;--sun:#c6daf0;--utc:#f7bd8a;--sp:#d4c6e3;--bad:#c62828;--warn:#e08a00}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#f3f5f7;color:#1d2a33}
 header{background:var(--pri);color:#fff;padding:10px 14px;position:sticky;top:0;z-index:5}
@@ -14,7 +14,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .fixed-rules li{margin:4px 0;font-size:.92rem}
 table.utama{border-collapse:collapse;width:100%;font-size:.88rem}
 table.utama td,table.utama th{border-bottom:1px solid #e3e7ea;padding:4px 6px;text-align:left;vertical-align:top}
-td.p .tandem{display:block;white-space:nowrap;border-top:1px dashed #999}
+td.p .tandem{display:block;white-space:nowrap;border-top:1px solid var(--line)}
 td.p .tandem select{max-width:120px}
 td.p .tandem small{font-size:.85em}
 .beban-tr{margin-top:8px;font-size:.85rem}
@@ -71,7 +71,7 @@ td.ib.VOL{color:#555}td.ib.AOG,td.ib.U3{color:#1e7a34}td.ib.SS12{color:#c00}td.i
 td.p select{border:0;background:transparent;font:inherit;text-align:center;padding:2px;max-width:120px}
 td.p select.empty{color:var(--bad);font-weight:700;background:#ffe0e0}
 td.p select.flag{outline:2px solid var(--warn)}
-td.p .sel2{display:block;border-top:1px dashed #999}
+td.p .sel2{display:block;border-top:1px solid var(--line)}
 .cek li{margin:3px 0}.cek .bad{color:var(--bad)}.cek .warn{color:var(--warn)}.cek .ok{color:#1b7a3a}
 .beban{display:flex;flex-wrap:wrap;gap:6px;font-size:.85rem}
 .beban span{background:#eef3f6;border-radius:6px;padding:3px 7px}
@@ -114,8 +114,8 @@ td.p select.locked{font-weight:700;color:#0b4f63}
 @media print{ td.p .lk{display:none} }
 .cfg .rot{border-top:1px dashed #d5dce1;padding:8px 0}
 .cfg .rot:first-child{border-top:0}
-td.p.st{position:relative;padding-right:30px}
-td.p .pm{position:absolute;right:3px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px}
+td.p.st{position:relative;padding-right:50px}
+td.p .pm{position:absolute;right:3px;top:50%;transform:translateY(-50%);display:flex;flex-direction:row;gap:3px}
 td.p .pm button{width:22px;height:20px;padding:0;line-height:1;font-size:.9em;border:1px solid #9aa7b0;border-radius:4px;background:#fff;cursor:pointer}
 td.p .pm button:disabled{opacity:.3;cursor:default}
 @media print{ td.p .pm{display:none} td.p.st{padding-right:4px} }
@@ -130,3 +130,18 @@ td.p .pm button:disabled{opacity:.3;cursor:default}
 .or-grid td.na{color:#bbb}
 .or-grid select{font-size:.85rem;padding:2px}
 .edit-btn{padding:4px 10px;font-size:.85rem}
+/* garis tabel jadwal: tiap sel menggambar garis kanan + bawah sendiri (bukan border-collapse),
+   supaya tidak tertutup warna latar sel dan tidak hilang saat zoom / cetak */
+table.jd{border-collapse:separate;border-spacing:0;border-left:1px solid var(--line)}
+table.jd th,table.jd td{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+table.jd thead tr:first-child th{border-top:1px solid var(--line)}
+table.jd caption{border:1px solid var(--line);border-bottom:0}
+/* garis antar nama dalam satu sel: penuh dari tepi ke tepi */
+td.p .sel2,td.p .tandem{margin:0 -5px;padding:0 5px}
+td.p.st .sel2,td.p.st .tandem{margin-right:-50px;padding-right:50px}
+@media print{ td.p.st .sel2,td.p.st .tandem{margin:0 -4px;padding:0 4px} }
+@media print{ .sheet{border-radius:0;overflow:visible} }
+table.jd caption{padding-left:0;padding-right:0;padding-bottom:0}table.jd caption div{margin-left:0;margin-right:0;margin-bottom:0}
+@media print{ table.jd caption{padding:3px 0 0}table.jd caption div{margin:3px 0 0} }
+/* bingkai judul digambar di lapisan paling atas agar tidak tertutup warna baris bulan */
+table.jd caption{border:0;position:relative}table.jd caption::after{content:"";position:absolute;inset:0;border:1px solid var(--line);border-bottom:0;pointer-events:none}
