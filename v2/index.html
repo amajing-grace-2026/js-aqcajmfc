@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261222b">
+<link rel="stylesheet" href="style.css?v=20261222c">
 </head>
 <body>
 <header class="no-print">
@@ -138,11 +138,14 @@
   <section id="tab-jadwal" class="tab" hidden>
     <div class="card no-print row">
       <button id="btnGen" class="primary">🔄 Susun ulang (variasi lain)</button>
+      <button id="btnUndo" disabled>↩️ Batalkan</button>
+      <button id="btnRedo" disabled>↪️ Ulangi</button>
       <button id="btnWA">📋 Salin teks WA</button>
       <button id="btnCSV">⬇️ CSV</button>
       <button id="btnPrint">🖨️ Cetak / PDF</button>
     </div>
     <div id="jadwalOut"></div>
+    <dialog id="dlgGanti" class="no-print"><button id="gantiTutup" aria-label="Tutup">✕</button><div id="gantiIsi"></div></dialog>
     <div class="card" id="cekOut"></div>
     <div class="card" id="bebanOut"></div>
   </section>
@@ -239,6 +242,6 @@
   </section>
 </main>
 <footer class="no-print">Versi 2.0 · Data tersimpan di perangkat ini (terpisah dari versi 1). Pakai "Simpan progres" untuk cadangan berupa file.</footer>
-<script src="app.js?v=20261222b"></script>
+<script src="app.js?v=20261222c"></script>
 </body>
 </html>

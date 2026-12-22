@@ -152,3 +152,16 @@ td.p .pm{z-index:2}
   table.jd caption{padding:3px 0 0}table.jd caption div{margin:3px 0 0}
   td.p.st .sel2,td.p.st .tandem{margin:0 -4px;padding:1px 4px 0}
 }
+/* cari pengganti */
+td.p .sb{border:0;background:transparent;padding:0 2px;font-size:.95em;opacity:.45;cursor:pointer}
+td.p .sb:hover{opacity:1}
+@media print{ td.p .sb{display:none} }
+button:disabled{opacity:.45;cursor:default}
+#dlgGanti{border:0;border-radius:12px;padding:16px;width:min(440px,94vw);max-height:85vh;overflow:auto;box-shadow:0 8px 40px rgba(0,0,0,.3)}
+#dlgGanti::backdrop{background:rgba(0,0,0,.45)}
+#gantiTutup{float:right;padding:4px 10px}
+.gitem{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #e3e7ea;padding:8px 0}
+.gitem small{color:#5b6b75}.gw,.gitem small.gw{color:#a35b00}
+.gizin{display:block;margin:12px 0;font-size:.9rem}
+#dlgGanti details{font-size:.88rem;margin-top:8px}
+@media screen{ table.jd{min-width:760px} td.p{white-space:nowrap} }

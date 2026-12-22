@@ -87,7 +87,43 @@ function upgradeV1(s){
   return {month: '2027-01', roster: structuredClone(DEFAULT_ROSTER), rosterVer: 2, izin:{}, acara:{}, result:{}, start:{},
     berturut: structuredClone(DEFAULT_BERTURUT), kunci:{}};
 }
-function save(){ localStorage.setItem(LS, JSON.stringify(S)); }
+function save(){ localStorage.setItem(LS, JSON.stringify(S)); catatRiwayat(); }
+
+/* ===== Batalkan / ulangi =====
+   Setiap perubahan jadwal (susun ulang, ganti nama, kunci, +/−, tandem) dicatat per bulan, termasuk kuncinya.
+   Disimpan terpisah dari data utama supaya tidak ikut ke file progres. */
+const LS_UNDO = 'jadwalSound.v2.undo', UNDO_MAX = 20;
+let RW = {}; // RW[bulan] = {undo:[{l, s}], redo:[...]}
+try{ RW = JSON.parse(localStorage.getItem(LS_UNDO)) || {}; }catch(e){}
+const potret = () => ({month: S.month, ada: !!S.result[S.month], s: JSON.stringify({r: S.result[S.month] || null, k: S.kunci[S.month] || []})});
+let potretAkhir = potret(), rwTunggu = false, rwLabel = '';
+const rwBulan = () => (RW[S.month] = RW[S.month] || {undo:[], redo:[]});
+function simpanRiwayat(){ try{ localStorage.setItem(LS_UNDO, JSON.stringify(RW)); }catch(e){ RW = {}; } }
+// beberapa save() dalam satu klik dihitung sebagai satu perubahan
+function catatRiwayat(){
+  if(rwTunggu) return; rwTunggu = true;
+  queueMicrotask(() => {
+    rwTunggu = false;
+    const kini = potret(), lama = potretAkhir, l = rwLabel || 'perubahan'; potretAkhir = kini; rwLabel = '';
+    if(lama && lama.month === kini.month && lama.ada && lama.s !== kini.s){
+      const b = rwBulan(); b.undo.push({l, s: lama.s}); if(b.undo.length > UNDO_MAX) b.undo.shift(); b.redo = [];
+      simpanRiwayat();
+    }
+    renderRiwayat();
+  });
+}
+function hapusRiwayat(){ RW = {}; potretAkhir = null; simpanRiwayat(); }
+function jalankanRiwayat(dari, ke){
+  const b = rwBulan(), x = b[dari].pop(); if(!x) return;
+  b[ke].push({l: x.l, s: potret().s});
+  const d = JSON.parse(x.s); S.result[S.month] = d.r; S.kunci[S.month] = d.k;
+  potretAkhir = potret(); simpanRiwayat(); save(); renderJadwal(); renderKunci();
+}
+function renderRiwayat(){
+  const b = RW[S.month] || {undo:[], redo:[]}, u = b.undo[b.undo.length-1], r = b.redo[b.redo.length-1];
+  $('#btnUndo').disabled = !u; $('#btnUndo').textContent = '↩️ Batalkan' + (u ? ' ' + u.l : '');
+  $('#btnRedo').disabled = !r; $('#btnRedo').textContent = '↪️ Ulangi' + (r ? ' ' + r.l : '');
+}
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ym = () => S.month.split('-').map(Number);
@@ -130,6 +166,7 @@ const traineeSet = () => new Set(training().map(t => t.nama));
 /* ===== Aturan dasar (bisa diubah di tab Aturan) ===== */
 const DEFAULT_CFG = {
   rataAktif: true,     // pemerataan beban
+  rataAntarBulan: true, // yang bertugas lebih banyak di bulan lalu diberi lebih sedikit bulan ini
   rataLonggar: 0,      // 0 = ketat (mis. 2–3 hari), 1 = longgar (mis. 1–4 hari)
   // daftar rotasi: dua orang bergantian tiap minggu di satu ibadah & posisi (bisa lebih dari satu)
   rotasi: [{aktif:true, ib:'SS34', pos:'FOH', a:'Johan', b:'Sindra', mulai:'2027-01-03'}],
@@ -314,8 +351,28 @@ function loadTarget(svcs, A){
   const E = S.roster.filter(r => A[r.name] && A[r.name].aktif && !TR.has(r.name) && Object.values(r.slots).some(w => w >= 2));
   let req = 0, opt = 0; svcs.forEach(s => s.slots.forEach(x => x.opt ? opt++ : req++));
   const mean = E.length ? (req + opt * 0.7) / 1.15 / E.length : 0;
-  const L = +cfg().rataLonggar || 0;
-  return {E, mean, hi: Math.max(1, Math.ceil(mean) + L), lo: Math.max(1, Math.floor(mean) - L)};
+  const L = +cfg().rataLonggar || 0, hi = Math.max(1, Math.ceil(mean) + L), lo = Math.max(1, Math.floor(mean) - L);
+  // sasaran per orang: digeser oleh selisih bulan-bulan lalu, tetapi tetap di dalam rentang lo–hi
+  const R = riwayatBeban(), tgt = {};
+  for(const r of E) tgt[r.name] = !cfg().rataAntarBulan || !R.bulan.length ? mean : Math.max(Math.min(lo, mean), Math.min(hi, mean - (R.selisih[r.name] || 0)));
+  return {E, mean, hi, lo, tgt, R};
+}
+const hariTugas = svcs => { const h = {}; svcs.forEach(s => s.slots.forEach(x => { if(x.who) (h[x.who] = h[x.who] || new Set()).add(s.date); })); return h; };
+// Beban dari paling banyak 3 bulan sebelumnya yang jadwalnya tersimpan. selisih > 0 = sudah lebih banyak dari rata-rata.
+function riwayatBeban(){
+  const [y, m] = ym(), bulan = [], selisih = {}, total = {}, TR = traineeSet();
+  for(let k = 3; k >= 1; k--){
+    const d = new Date(y, m-1-k, 1), key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`, res = S.result[key];
+    if(!res) continue;
+    bulan.push(key);
+    const h = hariTugas(res), n = x => h[x] ? h[x].size : 0, iz = S.izin[key] || {};
+    // yang tidak aktif di bulan itu tidak dihitung, supaya tidak "dibayar" saat kembali
+    const ikut = S.roster.filter(r => !TR.has(r.name) && !(iz[r.name] && iz[r.name].aktif === false) && Object.values(r.slots).some(w => w >= 2));
+    const rata = ikut.reduce((a, r) => a + n(r.name), 0) / (ikut.length || 1);
+    ikut.forEach(r => selisih[r.name] = (selisih[r.name] || 0) + n(r.name) - rata);
+    S.roster.forEach(r => total[r.name] = (total[r.name] || 0) + n(r.name));
+  }
+  return {bulan, selisih, total};
 }
 function generate(iters = 2500){
   const svcs = buildServices(), A = availability(), [y,m] = ym();
@@ -343,6 +400,7 @@ function generate(iters = 2500){
   }));
   const dayAdj = (d) => [d-1, d+1];
   const T = loadTarget(svcs, A), C = cfg();
+  const KR = C.rataAntarBulan && T.R.bulan.length ? 30 : 15; // lebih tegas bila ada riwayat bulan lalu
   let best = null, bestScore = -Infinity;
   for(let it=0; it<iters; it++){
     const order = flat.map(f => ({f, k: (f.top>=5 ? 0 : 1000) + (f.slot.opt ? 500 : 0) + f.real + Math.random()*3}))
@@ -371,7 +429,9 @@ function generate(iters = 2500){
         if(!today.length && dcount + 1 > c.rmax) continue;                         // aturan: maksimal hari
         if(c.pisah.some(p => on[p] && on[p][svc.date])) continue;                 // aturan: jangan di hari yang sama
         if(!today.length){
-          s -= (C.rataAktif ? 8 : 3) * (2*dcount + 1);   // makin sering bertugas, makin mahal
+          s -= (C.rataAktif ? 8 : 3) * (2*dcount + 1);
+          if(C.rataAktif && !c.fb && n in T.tgt) s += 32 * (T.tgt[n] - T.mean); // pemerataan antar bulan (hanya di posisinya sendiri)
+            // makin sering bertugas, makin mahal
           if(dcount + 1 > cap) s -= C.rataAktif ? 80 : 35; // di atas batas
           if(C.rataAktif && dcount < T.lo && !c.fb && T.E.includes(c.r)) s += 10; // dorong yang belum kebagian (di posisinya sendiri)
           if(dayAdj(svc.date).some(d => on[n] && on[n][d])) s -= 2;
@@ -404,7 +464,7 @@ function generate(iters = 2500){
     // pemerataan: hukum selisih dari rata-rata dan yang di bawah batas bawah
     if(C.rataAktif) for(const r of T.E){
       const d = days[r.name] || 0;
-      total -= 15 * (d - T.mean) ** 2;
+      total -= KR * (d - T.tgt[r.name]) ** 2;
       if(d < T.lo) total -= 80 * (T.lo - d);
       if(d > T.hi) total -= 80 * (d - T.hi);
     }
@@ -710,7 +770,7 @@ $('#fileLoad').onchange = async e => {
     if(!st || !Array.isArray(st.roster) || !st.month) throw new Error('bukan file progres jadwal sound');
     const kapan = data.disimpan ? new Date(data.disimpan).toLocaleString('id-ID') : 'tidak diketahui';
     if(!confirm(`Buka progres dari file "${f.name}"?\nDisimpan: ${kapan}\nBulan: ${st.month}\n\nData yang sedang terbuka di aplikasi ini akan diganti isi file.`)) return;
-    S = upgrade(st); delete S.dariV1; save();
+    S = upgrade(st); delete S.dariV1; hapusRiwayat(); save();
     acEditIdx = btEditIdx = editIdx = trEditIdx = -1; refresh();
     tab(S.result[S.month] ? 'jadwal' : 'izin');
     msg('#saveMsg', true, `Progres dari "${f.name}" (disimpan ${kapan}) sudah dibuka.`);
@@ -721,7 +781,8 @@ function cellSelect(svcIdx, slotIdx, who, opt, flag, locked){
   const names = S.roster.map(r => r.name);
   if(who && !names.includes(who)) names.push(who);
   const lk = who ? `<button class="lk ${locked?'on':''}" data-lk="${svcIdx}.${slotIdx}" title="${locked?'Terkunci — klik untuk melepas':'Klik untuk mengunci orang ini di sini'}">${locked?'🔒':'🔓'}</button>` : '';
-  return `<select data-s="${svcIdx}.${slotIdx}" class="${!who && !opt ? 'empty' : ''} ${flag?'flag':''} ${locked?'locked':''}"><option value="">${opt?'—':'KOSONG'}</option>${names.map(n => `<option ${n===who?'selected':''}>${esc(n)}</option>`).join('')}</select>${lk}`;
+  const sb = `<button class="sb" data-ganti="${svcIdx}.${slotIdx}" title="${who ? 'Cari pengganti ' + esc(who) : 'Cari orang untuk tugas ini'}">⇄</button>`;
+  return `<select data-s="${svcIdx}.${slotIdx}" class="${!who && !opt ? 'empty' : ''} ${flag?'flag':''} ${locked?'locked':''}"><option value="">${opt?'—':'KOSONG'}</option>${names.map(n => `<option ${n===who?'selected':''}>${esc(n)}</option>`).join('')}</select>${lk}${sb}`;
 }
 // tombol kunci di tabel jadwal
 /* Tombol + / − di kolom Stage: tambah/kurangi baris (maks 3 orang, min 1) */
@@ -754,6 +815,7 @@ $('#jadwalOut').addEventListener('click', e => {
   save(); renderJadwal(); renderKunci();
 });
 function renderJadwal(){
+  renderRiwayat();
   const svcs = S.result[S.month], [y,m] = ym();
   if(!svcs){ $('#jadwalOut').innerHTML = '<div class="card">Belum ada jadwal. Tekan <b>Susun ulang</b>.</div>'; $('#cekOut').innerHTML=''; $('#bebanOut').innerHTML=''; return; }
   const {issues, days, T, tandemCount} = check(svcs), TRS = traineeSet();
@@ -769,7 +831,7 @@ function renderJadwal(){
       const s = svcs[i], cls = s.kind === 'sat' ? 'sat' : s.kind === 'sun' ? 'sun' : s.kind === 'utr' ? 'utr' : 'sp';
       const sl = p => s.slots.map((x,j)=>[x,j]).filter(([x]) => x.pos === p);
       const tandemSel = (x, j) => !x.tandem ? '' : `<span class="tandem"><select data-t="${i}.${j}"><option value="">(hapus tandem)</option>${
-        [...new Set([...training().map(t => t.nama), x.tandem])].map(n => `<option ${n===x.tandem?'selected':''}>${esc(n)}</option>`).join('')}</select><span class="lk" style="visibility:hidden">🔓</span></span>`;
+        [...new Set([...training().map(t => t.nama), x.tandem])].map(n => `<option ${n===x.tandem?'selected':''}>${esc(n)}</option>`).join('')}</select><span class="lk" style="visibility:hidden">🔓</span><span class="sb" style="visibility:hidden">⇄</span></span>`;
       const cell = p => sl(p).map(([x,j]) => cellSelect(i, j, x.who, x.opt, isFlag(s,x), x.locked) + tandemSel(x, j)).join('');
       let wilCell = '';
       if(k === 0 || svcs[idx[k-1]].wil !== s.wil){
@@ -789,32 +851,103 @@ function renderJadwal(){
   $('#cekOut').innerHTML = `<h2>Pemeriksaan aturan</h2><ul class="cek">${
     !issues.length ? '<li class="ok">✓ Semua aturan terpenuhi.</li>' : ''}${
     bad.map(x=>`<li class="bad">❌ ${esc(x[1])}</li>`).join('')}${warn.map(x=>`<li class="warn">⚠️ ${esc(x[1])}</li>`).join('')}</ul>
-    <p class="hint">Merah = melanggar aturan keras / slot kosong. Oranye = aturan lunak. Nama bisa diganti langsung lewat kotak pilihan di tabel. Trainee yang tandem tampil seperti nama lain, tepat di bawah pasangan Stage-nya. Tombol + / − di kolom Stage menambah atau mengurangi baris Stage (maks 3 orang, min 1); baris baru diisi manual. 🔒 = terkunci (tidak berubah saat Susun ulang), klik 🔓 untuk mengunci.</p>`;
+    <p class="hint">Merah = melanggar aturan keras / slot kosong. Oranye = aturan lunak. Nama bisa diganti langsung lewat kotak pilihan di tabel. Trainee yang tandem tampil seperti nama lain, tepat di bawah pasangan Stage-nya. Tombol + / − di kolom Stage menambah atau mengurangi baris Stage (maks 3 orang, min 1); baris baru diisi manual. 🔒 = terkunci (tidak berubah saat Susun ulang), klik 🔓 untuk mengunci. ⇄ = cari pengganti yang tidak izin dan tidak bentrok.</p>`;
   const A = availability();
   const trLine = training().length ? `<div class="beban-tr"><b>Training (tandem):</b> ${training().map(t => `${esc(t.nama)} ${tandemCount[t.nama]||0}x di Stage${t.semua ? '' : ' dengan ' + t.mentor.map(esc).join('/')}`).join(' · ')}</div>` : '';
   $('#bebanOut').innerHTML = `<h2>Beban tugas (hari)</h2>${trLine}<div class="beban">${S.roster.filter(r=>A[r.name].aktif && !TRS.has(r.name))
     .slice().sort((a,b) => (days[b.name]||0) - (days[a.name]||0) || a.name.localeCompare(b.name)).map(r => {
-    const n = days[r.name]||0; return `<span class="${n<T.lo?'zero':n>T.hi?'hi':''}">${esc(r.name)}: ${n}</span>`; }).join('')}</div>
-    <p class="hint">Rata-rata ±${T.mean.toFixed(1)} hari/orang · target pemerataan ${T.lo}–${T.hi} hari. Merah = di bawah target, oranye = di atas.</p>`;
+    const n = days[r.name]||0; return `<span class="${n<T.lo?'zero':n>T.hi?'hi':''}">${esc(r.name)}: ${n}${T.R.bulan.length ? ` <small>(total ${n + (T.R.total[r.name]||0)})</small>` : ''}</span>`; }).join('')}</div>
+    <p class="hint">Rata-rata ±${T.mean.toFixed(1)} hari/orang · target pemerataan ${T.lo}–${T.hi} hari. Merah = di bawah target, oranye = di atas.${T.R.bulan.length ? ` Total = bulan ini + ${T.R.bulan.map(k => BULAN[+k.slice(5)-1] + ' ' + k.slice(0,4)).join(', ')}.` : cfg().rataAntarBulan ? ' Belum ada jadwal bulan sebelumnya yang tersimpan, jadi pemerataan antar bulan belum berpengaruh.' : ''}</p>`;
 }
 $('#jadwalOut').addEventListener('change', e => {
   const t = e.target.dataset.s || e.target.dataset.t; if(!t) return;
   const [i,j] = t.split('.').map(Number), sl = S.result[S.month][i].slots[j];
   if(e.target.dataset.t){ if(e.target.value) sl.tandem = e.target.value; else delete sl.tandem; }
-  else {
-    const s = S.result[S.month][i];
-    if(sl.locked){ // ganti nama di slot terkunci → kunci ikut pindah ke nama baru (kosongkan = lepas kunci)
-      removeKunci(svcUid(s), sl.pos, sl.who);
-      if(e.target.value) addKunci(e.target.value, svcUid(s), sl.pos); else delete sl.locked;
-    }
-    sl.who = e.target.value || null;
+  else gantiNama(i, j, e.target.value);
+  rwLabel = 'ganti nama'; save(); renderJadwal(); renderKunci();
+});
+function gantiNama(i, j, nama){
+  const s = S.result[S.month][i], sl = s.slots[j];
+  if(sl.locked){ // ganti nama di slot terkunci → kunci ikut pindah ke nama baru (kosongkan = lepas kunci)
+    removeKunci(svcUid(s), sl.pos, sl.who);
+    if(nama) addKunci(nama, svcUid(s), sl.pos); else delete sl.locked;
   }
-  save(); renderJadwal(); renderKunci();
+  sl.who = nama || null;
+}
+
+/* ===== Cari pengganti ===== */
+// Siapa saja yang bisa mengisi satu slot, memakai aturan keras yang sama dengan mesin penyusun
+function cariPengganti(i, j){
+  const svcs = S.result[S.month], svc = svcs[i], slot = svc.slots[j], A = availability(), C = cfg(), TR = traineeSet(), ctx = {rot: rotAktif()};
+  const bisa = [], tidak = [], hari = {}, on = {};
+  svcs.forEach(s => s.slots.forEach(x => {
+    if(!x.who || x === slot) return; // slot ini dianggap kosong
+    (hari[x.who] = hari[x.who] || new Set()).add(s.date);
+    if(s.date === svc.date) (on[x.who] = on[x.who] || []).push([s, x]);
+  }));
+  const R = riwayatBeban();
+  for(const r of S.roster){
+    const n = r.name, a = A[n]; if(n === slot.who || TR.has(n) || !a.aktif) continue;
+    let w = weightOf(r, svc, slot, ctx);
+    if(!w && slot.pos === 'STAGE2') w = weightOf(r, svc, {pos:'STAGE'}, ctx);
+    const darurat = !w && r.wil.includes(svc.wil) && Object.keys(r.slots).some(k => cat(k.split('_')[1]) === cat(slot.pos));
+    if(!w && !darurat) continue; // memang bukan bidangnya
+    const today = on[n] || [], d = hari[n] ? hari[n].size : 0, baru = !today.length;
+    const pisah = rulePisah(n).find(p => on[p]);
+    const alasan = a.off.has(svc.date) ? 'izin tidak bisa tanggal ini'
+      : a.only && a.only !== svc.id ? `hanya bisa ${IBADAH_LABEL[a.only] || a.only}`
+      : ruleHits('larang', n, svc, slot) ? 'dilarang di tugas ini (tab Aturan)'
+      : today.some(([s]) => s === svc) ? 'sudah bertugas di ibadah ini'
+      : C.larangLintas && today.some(([s]) => s.wil !== svc.wil) ? `bertugas di ${svc.wil === 'B' ? 'Utara' : 'Barat'} hari ini`
+      : today.length >= C.maxSlotHari ? `sudah pegang ${today.length} tugas hari ini`
+      : today.some(([s, x]) => !rangkapOK(n, s, x, svc, slot)) ? `bertugas di ${today[0][0].name} ${cat(today[0][1].pos)} hari ini`
+      : pisah ? `tidak boleh sehari dengan ${pisah}`
+      : baru && d + 1 > ruleMax(n) ? `sudah mencapai maksimal ${ruleMax(n)} hari`
+      : '';
+    if(alasan){ tidak.push({n, alasan}); continue; }
+    const cat1 = [], hati = [];
+    if(!baru) cat1.push(`berturut-turut dengan ${today.map(([s, x]) => s.name + ' ' + cat(x.pos)).join(', ')}`);
+    if(darurat) hati.push('di luar posisi biasanya'); else if(w < 2) cat1.push('cadangan');
+    if(a.pagi && svc.pagi) hati.push('minta dihindarkan dari pagi');
+    if(baru && d + 1 > (r.max || 99)) hati.push(`melebihi batas ${r.max} hari`);
+    if(hari[n] && (hari[n].has(svc.date-1) || hari[n].has(svc.date+1))) cat1.push('bertugas juga di hari sebelah');
+    bisa.push({n, d, w, cat: cat1, hati, lalu: R.selisih[n] || 0});
+  }
+  bisa.sort((a, b) => a.hati.length - b.hati.length || a.d - b.d || a.lalu - b.lalu || b.w - a.w || a.n.localeCompare(b.n));
+  return {bisa, tidak};
+}
+let gantiPos = null;
+function bukaPengganti(i, j){
+  const svcs = S.result[S.month], s = svcs[i], sl = s.slots[j], {bisa, tidak} = cariPengganti(i, j), bln = BULAN[ym()[1]-1];
+  gantiPos = [i, j];
+  const lain = sl.who ? svcs.filter(x => x.date === s.date).flatMap(x => x.slots.filter(y => y.who === sl.who && y !== sl).map(y => `${x.name} ${cat(y.pos)}`)) : [];
+  $('#gantiIsi').innerHTML = `<h2>${sl.who ? `Pengganti ${esc(sl.who)}` : 'Cari orang'}</h2>
+    <p class="hint">${HARI_PANJANG[s.dow]}, ${s.date} ${bln} · ${esc(s.name)} · ${cat(sl.pos)}</p>
+    ${lain.length ? `<p class="hint gw">Perhatian: hari ini ${esc(sl.who)} juga bertugas di ${esc(lain.join(', '))}. Cari penggantinya juga bila ia batal hadir.</p>` : ''}
+    ${bisa.length ? bisa.map(b => `<div class="gitem"><span><b>${esc(b.n)}</b> · ${b.d} hari tugas bulan ini${b.cat.length ? `<br><small>${esc(b.cat.join(' · '))}</small>` : ''}${b.hati.length ? `<br><small class="gw">⚠️ ${esc(b.hati.join(' · '))}</small>` : ''}</span><button class="primary" data-pilih="${esc(b.n)}">Pilih</button></div>`).join('')
+      : '<p class="gw">Tidak ada yang bisa mengisi tanpa melanggar aturan.</p>'}
+    ${sl.who ? `<label class="gizin"><input type="checkbox" id="gantiIzin"> Catat juga ${esc(sl.who)} tidak bisa tanggal ${s.date} di tab Izin</label>` : ''}
+    ${tidak.length ? `<details><summary>Tidak bisa (${tidak.length} orang)</summary><ul>${tidak.map(t => `<li>${esc(t.n)}: ${esc(t.alasan)}</li>`).join('')}</ul></details>` : ''}`;
+  $('#dlgGanti').showModal(); $('#dlgGanti').scrollTop = 0;
+}
+$('#jadwalOut').addEventListener('click', e => {
+  const g = e.target.dataset.ganti; if(g) bukaPengganti(...g.split('.').map(Number));
+});
+$('#dlgGanti').addEventListener('click', e => {
+  if(e.target.id === 'gantiTutup' || e.target === $('#dlgGanti')){ $('#dlgGanti').close(); return; }
+  const nama = e.target.dataset.pilih; if(!nama) return;
+  const [i, j] = gantiPos, s = S.result[S.month][i], lama = s.slots[j].who;
+  if($('#gantiIzin') && $('#gantiIzin').checked){
+    const z = izinFor()[lama], [y, m] = ym();
+    if(z && !parseDays(z.off, daysIn(y, m)).has(s.date)) z.off = (z.off ? z.off + ', ' : '') + s.date;
+  }
+  gantiNama(i, j, nama);
+  rwLabel = 'ganti nama'; save(); $('#dlgGanti').close(); renderIzin(); renderJadwal(); renderKunci();
 });
 
 function runGenerate(){
   $('#jadwalOut').innerHTML = '<div class="card">Menyusun…</div>';
-  setTimeout(() => { S.result[S.month] = generate(); save(); renderJadwal(); }, 20);
+  setTimeout(() => { S.result[S.month] = generate(); rwLabel = 'susun ulang'; save(); renderJadwal(); }, 20);
 }
 
 /* ===== Ekspor ===== */
@@ -905,7 +1038,9 @@ function renderCfg(){
   $('#cfgForm').innerHTML = `
   <div class="item"><label>${chk('cRata', C.rataAktif)} Pemerataan beban tugas</label>
     <div class="desc">Setiap orang aktif ditarget mendapat jumlah hari tugas yang hampir sama (di sekitar rata-rata bulan itu). Lebih diutamakan daripada pemegang posisi tetap.</div>
-    <div class="sub">Rentang target: <select id="cLonggar"><option value="0" ${+C.rataLonggar===0?'selected':''}>Ketat (mis. 2–3 hari)</option><option value="1" ${+C.rataLonggar===1?'selected':''}>Longgar (mis. 1–4 hari)</option></select></div></div>
+    <div class="sub">Rentang target: <select id="cLonggar"><option value="0" ${+C.rataLonggar===0?'selected':''}>Ketat (mis. 2–3 hari)</option><option value="1" ${+C.rataLonggar===1?'selected':''}>Longgar (mis. 1–4 hari)</option></select></div>
+    <div class="sub"><label>${chk('cAntar', C.rataAntarBulan)} Ratakan juga antar bulan</label></div>
+    <div class="desc">Yang bulan lalu bertugas lebih banyak akan diusahakan mendapat jumlah terkecil dalam rentang target bulan ini, dan sebaliknya. Dihitung dari jadwal tersimpan paling banyak 3 bulan sebelumnya.</div></div>
   <div class="item"><label>Rotasi bergantian</label>
     <div class="desc">Dua orang bergantian tiap minggu di ibadah & posisi yang dipilih, bersambung antar bulan. Tanggal = hari orang pertama bertugas. Bisa lebih dari satu rotasi.</div>
     <div id="rotList"></div>
@@ -957,7 +1092,7 @@ $('#btnCfgSave').onclick = () => {
     if(ro.aktif){ const k = ro.ib + ro.pos; if(seen.has(k)){ msg('#cfgMsg', false, `${lbl} ada dua kali. Hapus salah satu.`); return; } seen.add(k); }
   }
   S.cfg = {
-    rataAktif: $('#cRata').checked, rataLonggar: +$('#cLonggar').value,
+    rataAktif: $('#cRata').checked, rataAntarBulan: $('#cAntar').checked, rataLonggar: +$('#cLonggar').value,
     rotasi: rot,
     pagi: [...document.querySelectorAll('.cPagi:checked')].map(x => x.value),
     maxSlotHari: +$('#cMaxSlot').value,
@@ -1071,6 +1206,8 @@ function tab(name){
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => tab(b.dataset.tab));
 $('#btnGen1').onclick = () => { runGenerate(); tab('jadwal'); };
 $('#btnGen').onclick = runGenerate;
+$('#btnUndo').onclick = () => jalankanRiwayat('undo', 'redo');
+$('#btnRedo').onclick = () => jalankanRiwayat('redo', 'undo');
 $('#btnParse').onclick = () => {
   const msgs = parsePaste($('#paste').value);
   $('#parseMsg').className = 'msg ' + (msgs.some(x => x.startsWith('⚠️')) ? 'err' : 'ok');
@@ -1131,7 +1268,7 @@ $('#btnOrangAdd').onclick = () => {
     self.slots = slots; self.wil = wil; self.max = max;
     if(nama !== lama){
       if(!S.cfg) S.cfg = structuredClone(cfg()); // aturan bawaan ikut disimpan agar nama di rotasi ikut berganti
-      renameAll(S, lama, nama);
+      renameAll(S, lama, nama); hapusRiwayat(); // riwayat masih memakai nama lama
       self.aliases = [...new Set([...(self.aliases || []), lama])]; // nama lama tetap dikenali saat menempel daftar izin
     }
   } else S.roster.push({name: nama, wil, max, slots});
