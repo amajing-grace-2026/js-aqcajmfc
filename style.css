@@ -1,4 +1,4 @@
-:root{--line:#333;--pri:#2f7f96;--bar:#fbe9dc;--utr:#bdbdbd;--sat:#e0dccb;--sun:#c6daf0;--utc:#f7bd8a;--sp:#d4c6e3;--bad:#c62828;--warn:#e08a00}
+:root{--line:#000;--pri:#2f7f96;--bar:#fbe9dc;--utr:#bdbdbd;--sat:#e0dccb;--sun:#c6daf0;--utc:#f7bd8a;--sp:#d4c6e3;--bad:#c62828;--warn:#e08a00}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#f3f5f7;color:#1d2a33}
 header{background:var(--pri);color:#fff;padding:10px 14px;position:sticky;top:0;z-index:5}
@@ -114,18 +114,25 @@ td.p .pm button:disabled{opacity:.3;cursor:default}
 .or-grid td.na{color:#bbb}
 .or-grid select{font-size:.85rem;padding:2px}
 .edit-btn{padding:4px 10px;font-size:.85rem}
-/* garis tabel jadwal: tiap sel menggambar garis kanan + bawah sendiri (bukan border-collapse),
-   supaya tidak tertutup warna latar sel dan tidak hilang saat zoom / cetak */
-table.jd{border-collapse:separate;border-spacing:0;border-left:1px solid var(--line)}
-table.jd th,table.jd td{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
-table.jd thead tr:first-child th{border-top:1px solid var(--line)}
-table.jd caption{border:1px solid var(--line);border-bottom:0}
+/* ===== Garis tabel jadwal =====
+   Semua garis digambar di lapisan paling atas (::after, z-index 1), setelah semua warna latar.
+   Jadi garis tidak bisa tertutup warna sel di sebelahnya pada zoom berapa pun, di layar maupun PDF. */
+table.jd{border-collapse:separate;border-spacing:0;border:0}
+table.jd caption{border:0;position:relative;padding:6px 0 0}
+table.jd caption div{margin:6px 0 0}
+table.jd th,table.jd td{border:0;position:relative}
+table.jd th::after,table.jd td::after,table.jd caption::after{content:"";position:absolute;z-index:1;pointer-events:none;
+  inset:0;border:0 solid var(--line);border-width:0 1px 1px 0} /* tiap garis digambar sekali: kanan + bawah */
+table.jd td.wil::after,table.jd thead tr:first-child th:first-child::after{border-left-width:1px} /* tepi kiri tabel */
+table.jd thead tr:first-child th::after{border-top-width:1px}
+table.jd caption::after{border-width:1px 1px 0 1px}
 /* garis antar nama dalam satu sel: penuh dari tepi ke tepi */
-td.p .sel2,td.p .tandem{margin:0 -5px;padding:0 5px}
+td.p .sel2,td.p .tandem{position:relative;border:0;margin:0 -5px;padding:1px 5px 0}
 td.p.st .sel2,td.p.st .tandem{margin-right:-50px;padding-right:50px}
-@media print{ td.p.st .sel2,td.p.st .tandem{margin:0 -4px;padding:0 4px} }
-@media print{ .sheet{border-radius:0;overflow:visible} }
-table.jd caption{padding-left:0;padding-right:0;padding-bottom:0}table.jd caption div{margin-left:0;margin-right:0;margin-bottom:0}
-@media print{ table.jd caption{padding:3px 0 0}table.jd caption div{margin:3px 0 0} }
-/* bingkai judul digambar di lapisan paling atas agar tidak tertutup warna baris bulan */
-table.jd caption{border:0;position:relative}table.jd caption::after{content:"";position:absolute;inset:0;border:1px solid var(--line);border-bottom:0;pointer-events:none}
+td.p .sel2::before,td.p .tandem::before{content:"";position:absolute;z-index:1;pointer-events:none;top:0;left:0;right:0;border-top:1px solid var(--line)}
+td.p .pm{z-index:2}
+@media print{
+  .sheet{border-radius:0;overflow:visible}
+  table.jd caption{padding:3px 0 0}table.jd caption div{margin:3px 0 0}
+  td.p.st .sel2,td.p.st .tandem{margin:0 -4px;padding:1px 4px 0}
+}
