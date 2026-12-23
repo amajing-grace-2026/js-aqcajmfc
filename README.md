@@ -15,5 +15,6 @@ Versi 1 tetap di alamat utama dan tidak diubah (backup: tag `v1.0`). Versi 2.0 a
 - **Cari pengganti** (tombol ⇄ di tabel jadwal) — daftar orang yang tidak izin dan tidak bentrok, yang tugasnya paling sedikit di atas.
 - **Batalkan / Ulangi** — mengembalikan perubahan jadwal (susun ulang, ganti nama, kunci, +/−), paling banyak 20 langkah per bulan.
 - **Pemerataan antar bulan** — memperhitungkan jadwal tersimpan sampai 3 bulan sebelumnya; bisa dimatikan di tab Aturan.
+- **Beban dihitung per tugas**, bukan per hari (BC VOLTAGE + BC ARMY OF GOD = 2), dan **jadwal per orang** tampil di bawah tabel jadwal.
 
 Semua data tersimpan di perangkat masing-masing (localStorage), tidak dikirim ke server mana pun.

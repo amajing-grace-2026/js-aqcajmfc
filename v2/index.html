@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261222c">
+<link rel="stylesheet" href="style.css?v=20261223a">
 </head>
 <body>
 <header class="no-print">
@@ -57,7 +57,7 @@
       <div class="row">
         <label>Nama <input type="text" id="orNama" placeholder="mis. Kevin"></label>
         <label>Wilayah <select id="orWil"><option value="B">Barat</option><option value="U">Utara</option><option value="BU">Barat + Utara</option></select></label>
-        <label>Maks hari/bulan <select id="orMax"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <label>Maks tugas/bulan <select id="orMax"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
       </div>
       <div class="sub"><b>Tugas yang bisa dipegang</b> (Utama = paling sering dipilih, Cadangan = hanya bila perlu):</div>
       <div class="tablewrap"><table id="orGrid" class="or-grid"></table></div>
@@ -145,6 +145,7 @@
       <button id="btnPrint">🖨️ Cetak / PDF</button>
     </div>
     <div id="jadwalOut"></div>
+    <div class="card no-print" id="orangOut"></div>
     <dialog id="dlgGanti" class="no-print"><button id="gantiTutup" aria-label="Tutup">✕</button><div id="gantiIsi"></div></dialog>
     <div class="card" id="cekOut"></div>
     <div class="card" id="bebanOut"></div>
@@ -153,7 +154,7 @@
   <!-- TAB TIM -->
   <section id="tab-tim" class="tab card no-print" hidden>
     <h2>Data tim & posisi</h2>
-    <p class="hint">Bobot: 3 = posisi utama, 2 = biasa, 1 = cadangan. <b>max</b> = batas hari tugas per bulan. <b>wil</b>: B = Barat, U = Utara, BU = keduanya.
+    <p class="hint">Bobot: 3 = posisi utama, 2 = biasa, 1 = cadangan. <b>max</b> = batas jumlah tugas per bulan. <b>wil</b>: B = Barat, U = Utara, BU = keduanya.
     Kode slot: VOL_, AOG_, SS12_, SS34_, U12_, U3_, SP_ (acara khusus) + FOH / STAGE / STAGE2 / BC.</p>
     <textarea id="rosterJson" rows="22" spellcheck="false"></textarea>
     <div class="row">
@@ -213,7 +214,7 @@
         <select id="atJenis">
           <option value="tetap">Selalu ditempatkan di…</option>
           <option value="larang">Tidak boleh di…</option>
-          <option value="max">Maksimal hari tugas per bulan</option>
+          <option value="max">Maksimal tugas per bulan</option>
           <option value="pagi">Selalu hindari ibadah pagi</option>
           <option value="pisah">Jangan bertugas di hari yang sama dengan…</option>
         </select>
@@ -227,7 +228,7 @@
         <select id="atPosisi" data-for="tetap larang">
           <option value="*">Semua posisi</option><option>FOH</option><option>STAGE</option><option>BC</option>
         </select>
-        <input type="number" id="atAngka" data-for="max" min="0" max="10" value="3" placeholder="hari">
+        <input type="number" id="atAngka" data-for="max" min="0" max="20" value="3" placeholder="tugas">
         <button id="btnAturan" class="primary">Tambah aturan</button>
         <button id="btnAturanBatal" hidden>Batal</button>
       </div>
@@ -242,6 +243,6 @@
   </section>
 </main>
 <footer class="no-print">Versi 2.0 · Data tersimpan di perangkat ini (terpisah dari versi 1). Pakai "Simpan progres" untuk cadangan berupa file.</footer>
-<script src="app.js?v=20261222c"></script>
+<script src="app.js?v=20261223a"></script>
 </body>
 </html>
