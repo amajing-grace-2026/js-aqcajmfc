@@ -836,7 +836,7 @@ function renderPerOrang(svcs){
   }));
   const nama = Object.keys(per).sort((a, b) => a.localeCompare(b)), kosong = S.roster.filter(r => !per[r.name] && A[r.name].aktif).map(r => r.name);
   $('#orangOut').innerHTML = `<h2>Jadwal per orang</h2><div class="po">${nama.map(n => `<div class="po-k"><div class="po-n"><b>${esc(n)}</b><span>${per[n].length}x</span></div>${
-    per[n].slice().sort((a, b) => a[0].date - b[0].date).map(([s, pos]) => `<div class="po-t ${cls(s)}"><span>${HARI[s.dow]}, ${s.date} ${bln}</span><span>${esc(s.name)}</span><b>${esc(pos)}</b></div>`).join('')}</div>`).join('')}</div>${
+    per[n].slice().sort((a, b) => a[0].date - b[0].date).map(([s, pos]) => `<div class="po-t ${cls(s)}"><span>${HARI[s.dow]}, ${s.date} ${bln}</span><span>${esc(s.name)} <small>(Mlg ${s.wil === 'U' ? 'Utara' : 'Barat'})</small></span><b>${esc(pos)}</b></div>`).join('')}</div>`).join('')}</div>${
     kosong.length ? `<p class="hint">Tidak bertugas bulan ini: ${kosong.map(esc).join(', ')}.</p>` : ''}`;
 }
 function renderJadwal(){

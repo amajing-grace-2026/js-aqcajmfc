@@ -166,8 +166,9 @@ button:disabled{opacity:.45;cursor:default}
 #dlgGanti details{font-size:.88rem;margin-top:8px}
 @media screen{ table.jd{min-width:760px} td.p{white-space:nowrap} }
 /* jadwal per orang */
-.po{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;align-items:start}
+.po{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:10px;align-items:start}
 .po-k{border:1px solid #c5cdd3;border-radius:8px;overflow:hidden;font-size:.8rem}
 .po-n{display:flex;justify-content:space-between;background:var(--pri);color:#fff;padding:5px 8px;font-size:.95rem}
 .po-t{display:grid;grid-template-columns:70px 1fr auto;gap:5px;padding:4px 7px;border-top:1px solid rgba(0,0,0,.15)}
 .po-t.sat{background:var(--sat)}.po-t.sun{background:var(--sun)}.po-t.utr{background:var(--utc)}.po-t.sp{background:var(--sp)}
+.po-t small{white-space:nowrap;font-size:.92em}
