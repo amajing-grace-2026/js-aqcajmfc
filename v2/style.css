@@ -173,3 +173,21 @@ button:disabled{opacity:.45;cursor:default}
 .po-t{display:grid;grid-template-columns:70px 1fr auto;gap:5px;padding:4px 7px;border-top:1px solid rgba(0,0,0,.15)}
 .po-t.sat{background:var(--sat)}.po-t.sun{background:var(--sun)}.po-t.utr{background:var(--utc)}.po-t.sp{background:var(--sp)}
 .po-t small{white-space:nowrap;font-size:.92em}
+/* cetak per orang: 1 lembar = 1 orang */
+.po-aksi{align-items:center;margin:0 0 10px}
+.po-n{align-items:center}.po-n button{padding:2px 8px;font-size:.8rem;border:0;border-radius:6px}
+#cetakOrang{display:none}
+@media print{
+  body.cetak-orang>*:not(#cetakOrang){display:none!important}
+  body.cetak-orang #cetakOrang{display:block}
+  .lembar{break-after:page;page-break-after:always;break-inside:avoid}
+  .lembar:last-child{break-after:auto;page-break-after:auto}
+  .lembar p{font-size:12pt;margin:10px 0 0}
+  table.jo{font-size:12pt}
+  table.jo caption{font-size:13pt;padding-top:8px}
+  table.jo caption div{font-size:20pt;margin-top:8px;padding:8px}
+  table.jo th{padding:8px}
+  table.jo td{padding:9px 8px}
+  table.jo td:first-child::after{border-left-width:1px}
+  table.jo tr.sat td{background:var(--sat)}table.jo tr.sun td{background:var(--sun)}table.jo tr.utr td{background:var(--utc)}table.jo tr.sp td{background:var(--sp)}
+}

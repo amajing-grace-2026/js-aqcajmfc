@@ -826,19 +826,48 @@ $('#jadwalOut').addEventListener('click', e => {
   save(); renderJadwal(); renderKunci();
 });
 /* ===== Jadwal per orang (di bawah tabel jadwal) ===== */
-function renderPerOrang(svcs){
-  const per = {}, A = availability(), [, m] = ym(), bln = BULAN[m-1].slice(0,3);
-  const cls = s => s.kind === 'sat' ? 'sat' : s.kind === 'sun' ? 'sun' : s.kind === 'utr' ? 'utr' : 'sp';
+const poCls = s => s.kind === 'sat' ? 'sat' : s.kind === 'sun' ? 'sun' : s.kind === 'utr' ? 'utr' : 'sp';
+const poWil = s => `Mlg ${s.wil === 'U' ? 'Utara' : 'Barat'}`;
+// per[nama] = [[ibadah, posisi], ...] urut tanggal, termasuk trainee yang tandem
+function tugasPerOrang(svcs){
+  const per = {};
   svcs.forEach(s => s.slots.forEach(x => {
     const pos = cat(x.pos) === 'STAGE' ? 'Stage' : x.pos;
     if(x.who) (per[x.who] = per[x.who] || []).push([s, pos]);
     if(x.tandem) (per[x.tandem] = per[x.tandem] || []).push([s, `${pos} (tandem${x.who ? ' ' + x.who : ''})`]);
   }));
+  Object.values(per).forEach(l => l.sort((a, b) => a[0].date - b[0].date));
+  return per;
+}
+function renderPerOrang(svcs){
+  const per = tugasPerOrang(svcs), A = availability(), [, m] = ym(), bln = BULAN[m-1].slice(0,3);
   const nama = Object.keys(per).sort((a, b) => a.localeCompare(b)), kosong = S.roster.filter(r => !per[r.name] && A[r.name].aktif).map(r => r.name);
-  $('#orangOut').innerHTML = `<h2>Jadwal per orang</h2><div class="po">${nama.map(n => `<div class="po-k"><div class="po-n"><b>${esc(n)}</b><span>${per[n].length}x</span></div>${
-    per[n].slice().sort((a, b) => a[0].date - b[0].date).map(([s, pos]) => `<div class="po-t ${cls(s)}"><span>${HARI[s.dow]}, ${s.date} ${bln}</span><span>${esc(s.name)} <small>(Mlg ${s.wil === 'U' ? 'Utara' : 'Barat'})</small></span><b>${esc(pos)}</b></div>`).join('')}</div>`).join('')}</div>${
+  $('#orangOut').innerHTML = `<h2>Jadwal per orang</h2><div class="row po-aksi"><button data-cetak="*">🖨️ Cetak semua (1 lembar 1 orang)</button><span class="hint">Untuk satu orang saja, tekan 🖨️ PDF di kartunya.</span></div><div class="po">${nama.map(n => `<div class="po-k"><div class="po-n"><b>${esc(n)}</b><span><span class="po-x">${per[n].length}x</span> <button data-cetak="${esc(n)}" title="Cetak / simpan PDF jadwal ${esc(n)}">🖨️ PDF</button></span></div>${
+    per[n].map(([s, pos]) => `<div class="po-t ${poCls(s)}"><span>${HARI[s.dow]}, ${s.date} ${bln}</span><span>${esc(s.name)} <small>(${poWil(s)})</small></span><b>${esc(pos)}</b></div>`).join('')}</div>`).join('')}</div>${
     kosong.length ? `<p class="hint">Tidak bertugas bulan ini: ${kosong.map(esc).join(', ')}.</p>` : ''}`;
 }
+/* Cetak per orang: satu lembar A4 untuk tiap orang */
+const JUDUL = document.title;
+function siapkanCetakOrang(nama){
+  const svcs = S.result[S.month]; if(!svcs) return false;
+  const per = tugasPerOrang(svcs), [y, m] = ym(), l = nama === '*' ? Object.keys(per).sort((a, b) => a.localeCompare(b)) : per[nama] ? [nama] : [];
+  if(!l.length) return false;
+  $('#cetakOrang').innerHTML = l.map(n => `<section class="lembar"><table class="jd jo"><caption>JADWAL SOUND · ${BULAN[m-1].toUpperCase()} ${y}<div>${esc(n)}</div></caption>
+    <thead><tr><th>HARI, TANGGAL</th><th>IBADAH</th><th>WILAYAH</th><th>TUGAS</th></tr></thead><tbody>${
+    per[n].map(([s, pos]) => `<tr class="${poCls(s)}"><td>${HARI_PANJANG[s.dow]}, ${s.date} ${BULAN[m-1]}</td><td><b>${esc(s.name)}</b></td><td>${poWil(s)}</td><td><b>${esc(pos)}</b></td></tr>`).join('')
+    }</tbody></table><p>Jumlah tugas: <b>${per[n].length}x</b></p></section>`).join('');
+  document.body.classList.add('cetak-orang');
+  document.title = `Jadwal Sound - ${nama === '*' ? 'Per Orang' : nama} - ${BULAN[m-1]} ${y}`; // jadi nama file PDF
+  return true;
+}
+function selesaiCetakOrang(){
+  if(!document.body.classList.contains('cetak-orang')) return;
+  document.body.classList.remove('cetak-orang'); $('#cetakOrang').innerHTML = ''; document.title = JUDUL;
+}
+window.addEventListener('afterprint', selesaiCetakOrang);
+$('#orangOut').addEventListener('click', e => {
+  const n = e.target.dataset.cetak; if(n && siapkanCetakOrang(n)) window.print();
+});
 function renderJadwal(){
   renderRiwayat();
   const svcs = S.result[S.month], [y,m] = ym();
@@ -996,7 +1025,7 @@ $('#btnCSV').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+csv], {type:'text/csv'}));
   a.download = `JADWAL SOUND_${S.month}.csv`; a.click();
 };
-$('#btnPrint').onclick = () => window.print();
+$('#btnPrint').onclick = () => { selesaiCetakOrang(); window.print(); };
 
 /* ===== Tim ===== */
 function renderRoster(){ $('#rosterJson').value = '[\n' + S.roster.map(r => ' ' + JSON.stringify(r)).join(',\n') + '\n]'; }

@@ -16,5 +16,6 @@ Versi 1 tetap di alamat utama dan tidak diubah (backup: tag `v1.0`). Versi 2.0 a
 - **Batalkan / Ulangi** — mengembalikan perubahan jadwal (susun ulang, ganti nama, kunci, +/−), paling banyak 20 langkah per bulan.
 - **Pemerataan antar bulan** — memperhitungkan jadwal tersimpan sampai 3 bulan sebelumnya; bisa dimatikan di tab Aturan.
 - **Beban dihitung per tugas**, bukan per hari (BC VOLTAGE + BC ARMY OF GOD = 2), dan **jadwal per orang** tampil di bawah tabel jadwal.
+- **PDF per orang** — tombol 🖨️ PDF di kartu tiap orang, atau *Cetak semua* (1 lembar 1 orang).
 
 Semua data tersimpan di perangkat masing-masing (localStorage), tidak dikirim ke server mana pun.
