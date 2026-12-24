@@ -1,5 +1,5 @@
-﻿const CACHE = 'jadwal-sound-v17';
-const FILES = ['./', 'index.html', 'style.css?v=20261222b', 'app.js?v=20261222b', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+﻿const CACHE = 'jadwal-sound-v18';
+const FILES = ['./', 'index.html', 'style.css?v=20261224a', 'app.js?v=20261224a', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));

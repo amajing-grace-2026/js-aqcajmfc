@@ -92,7 +92,8 @@ footer{text-align:center;color:#889;font-size:.8rem;padding:16px}
   tbody.grp{break-inside:avoid;page-break-inside:avoid}
   thead{display:table-header-group}
   td.p select{background:transparent!important;outline:none!important;color:inherit}
-  td.p select.empty{color:var(--bad)!important}.no-print,header,footer,#cekOut,#bebanOut{display:none!important}
+  td.p select.empty{visibility:hidden} /* slot kosong dicetak kosong, tanpa tulisan KOSONG */
+  .no-print,header,footer,#cekOut,#bebanOut{display:none!important}
   main{padding:0;max-width:none}.sheet{padding:0;box-shadow:none}
   td.p select{appearance:none;-webkit-appearance:none}
   .tab[hidden]{display:none}#tab-jadwal{display:block!important}
